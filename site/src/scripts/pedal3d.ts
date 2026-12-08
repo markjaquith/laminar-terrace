@@ -36,13 +36,20 @@ const edges = {
 	right: (zf: number): [number, number] => [-sideInner(zf), W / 2 - cornerInset(zf)],
 }
 
-/** Side profile height, from the back nose (0) to the front (D). */
+// Side profile key points at the tall end: the top ramp ends at RAMP_END,
+// a narrow chamfer runs to CHAMFER_END, then the steep end face drops.
+const RAMP_END = 149
+const CHAMFER_END = 154
+/** Profile positions where the surface should crease rather than blend. */
+const CREASES = [RAMP_END, CHAMFER_END]
+
+/** Side profile height, from the low rounded end (0) to the tall end (D). */
 function topY(zf: number, lift: number) {
 	let y: number
 	if (zf < 14) y = 20 + 11 * Math.sqrt(1 - ((14 - zf) / 14) ** 2)
-	else if (zf < 148) y = lerp(31, 48.4, (zf - 14) / 134)
-	else if (zf < 155) y = 48.4 + 0.8 * Math.sin(((zf - 148) / 7) * Math.PI)
-	else y = lerp(48.4, 14, (zf - 155) / (D - 2 - 155))
+	else if (zf < RAMP_END) y = lerp(31, 48.6, (zf - 14) / (RAMP_END - 14))
+	else if (zf < CHAMFER_END) y = lerp(48.6, 45.6, (zf - RAMP_END) / (CHAMFER_END - RAMP_END))
+	else y = lerp(45.6, 14, (zf - CHAMFER_END) / (D - 2 - CHAMFER_END))
 	return y + lift
 }
 
@@ -68,9 +75,16 @@ function loft(
 	const bottom = o.bottom ?? PAD_Y
 	const left = o.left ?? [1.5, 1.5]
 	const right = o.right ?? [1.5, 1.5]
-	const zs: number[] = []
-	for (let zf = o.start; zf < o.end; zf += 1.5) zs.push(zf)
-	zs.push(o.end)
+	// Sample along the depth, splitting into separate runs at creases so
+	// normals don't blend across them.
+	const cuts = [o.start, ...CREASES.filter((c) => c > o.start && c < o.end), o.end]
+	const runs: number[][] = []
+	for (let c = 0; c < cuts.length - 1; c++) {
+		const run: number[] = []
+		for (let zf = cuts[c]; zf < cuts[c + 1]; zf += 1.5) run.push(zf)
+		run.push(cuts[c + 1])
+		runs.push(run)
+	}
 
 	// Cross-section, counter-clockwise seen from the front: bottom-left,
 	// bottom-right, up the right wall, over the right bevel, across the top,
@@ -93,25 +107,28 @@ function loft(
 		}
 		return pts
 	}
-	const rings = zs.map(ring)
-	const n = rings[0].length
 	const pos: number[] = []
 	const idx: number[] = []
-	// Each side of the section is its own strip, so creases stay sharp while
-	// each face shades smoothly along the depth.
-	for (let k = 0; k < n; k++) {
-		const base = pos.length / 3
-		for (const r of rings) {
-			const p = r[k]
-			const q = r[(k + 1) % n]
-			pos.push(p.x, p.y, p.z, q.x, q.y, q.z)
-		}
-		for (let i = 0; i < rings.length - 1; i++) {
-			const p0 = base + i * 2
-			const q0 = p0 + 1
-			const p1 = p0 + 2
-			const q1 = p0 + 3
-			idx.push(p0, q0, q1, p0, q1, p1)
+	const all = runs.map((run) => run.map(ring))
+	const rings = all.flat()
+	const n = rings[0].length
+	// Each side of the section, in each run, is its own strip: creases stay
+	// sharp while each face shades smoothly along the depth.
+	for (const runRings of all) {
+		for (let k = 0; k < n; k++) {
+			const base = pos.length / 3
+			for (const r of runRings) {
+				const p = r[k]
+				const q = r[(k + 1) % n]
+				pos.push(p.x, p.y, p.z, q.x, q.y, q.z)
+			}
+			for (let i = 0; i < runRings.length - 1; i++) {
+				const p0 = base + i * 2
+				const q0 = p0 + 1
+				const p1 = p0 + 2
+				const q1 = p0 + 3
+				idx.push(p0, q0, q1, p0, q1, p1)
+			}
 		}
 	}
 	// End caps (convex, so a fan works).

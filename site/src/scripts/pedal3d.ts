@@ -46,8 +46,12 @@ const CREASES = [RAMP_END, CHAMFER_END]
 /** Side profile height, from the low rounded end (0) to the tall end (D). */
 function topY(zf: number, lift: number) {
 	let y: number
-	if (zf < 14) y = 20 + 11 * Math.sqrt(1 - ((14 - zf) / 14) ** 2)
-	else if (zf < RAMP_END) y = lerp(31, 48.6, (zf - 14) / (RAMP_END - 14))
+	// The rounded end curves all the way down to the pedal's underside, so
+	// the edge chamfers wrap over it and run down the end face.
+	if (zf < 14) {
+		const k = Math.sqrt(Math.max(0, 1 - ((14 - zf) / 14) ** 2))
+		return PAD_Y + (31 + lift - PAD_Y) * k
+	} else if (zf < RAMP_END) y = lerp(31, 48.6, (zf - 14) / (RAMP_END - 14))
 	else if (zf < CHAMFER_END) y = lerp(48.6, 45.6, (zf - RAMP_END) / (CHAMFER_END - RAMP_END))
 	else y = lerp(45.6, 14, (zf - CHAMFER_END) / (D - 2 - CHAMFER_END))
 	return y + lift
@@ -81,7 +85,7 @@ function loft(
 	const runs: number[][] = []
 	for (let c = 0; c < cuts.length - 1; c++) {
 		const run: number[] = []
-		for (let zf = cuts[c]; zf < cuts[c + 1]; zf += 1.5) run.push(zf)
+		for (let zf = cuts[c]; zf < cuts[c + 1]; zf += zf < 14 ? Math.max(0.15, zf * 0.35) : 1.5) run.push(zf)
 		run.push(cuts[c + 1])
 		runs.push(run)
 	}
@@ -91,7 +95,8 @@ function loft(
 	// down the left bevel.
 	const ring = (zf: number): THREE.Vector3[] => {
 		const [a, b] = edge(zf)
-		const top = Math.max(bottom + 3, topY(zf, o.lift ?? 0))
+		// At the tall end the profile drops below the underside; keep a lip.
+		const top = zf > D / 2 ? Math.max(bottom + 3, topY(zf, o.lift ?? 0)) : topY(zf, o.lift ?? 0)
 		const room = (top - bottom) * 0.6
 		const z = zw(zf)
 		const pts = [new THREE.Vector3(a, bottom, z), new THREE.Vector3(b, bottom, z)]

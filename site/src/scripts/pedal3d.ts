@@ -1,7 +1,7 @@
 // A Stream Deck Pedal built from primitives, to scale (mm).
-// Width 244 (X), depth 175 (Z), height 49 (Y). The front (+Z, toward the
-// viewer) is the tall end with the fixed bar; the back is the low rounded
-// nose. Pedals hinge near the front, so pressing drops the back.
+// Width 244 (X), depth 175 (Z), height 49 (Y). One end is tall, with a
+// fixed bar across the center; the other is a low rounded nose. Pedals hinge
+// at the nose, so pressing drops the tall end.
 import * as THREE from "three"
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js"
 
@@ -16,7 +16,7 @@ const PAD_Y = 15 // underside of the pedals, above a fixed inner body
 // Profile coordinate `zf` runs from the back nose (0) to the front (D).
 const CORNER_R = 25 // plan-view radius of the two front outer corners
 const BAR_FROM = 157 // fixed bar across the front of the center pedal
-const HINGE_ZF = 150 // pedals pivot near the front
+const HINGE_ZF = 8 // pedals pivot at the low rounded end; the bar end drops
 const PRESS_ANGLE = THREE.MathUtils.degToRad(2)
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -243,7 +243,7 @@ export function mountPedal(
 	}
 	root.add(plate(2, 3, 5, dark))
 	root.add(plate(-3, 2, 8, rubber))
-	root.add(plate(-5, PAD_Y - BODY_Y, BODY_Y, rubber))
+	root.add(plate(-5, PAD_Y - BODY_Y - 2, BODY_Y, rubber))
 
 	// Fixed bar across the front of the center pedal, with the USB tab.
 	root.add(
@@ -256,7 +256,7 @@ export function mountPedal(
 	tab.position.set(0, 15, zw(D - 1))
 	root.add(tab)
 
-	// Pedals: a hinge group near the front, the slab inside it.
+	// Pedals: a hinge group at the nose, the slab inside it.
 	const glowMat = (base: THREE.MeshStandardMaterial) => {
 		const m = base.clone()
 		m.emissive = new THREE.Color(0x3dff9a)
@@ -271,7 +271,7 @@ export function mountPedal(
 		const mesh = new THREE.Mesh(geom, mat)
 		mesh.userData.pedal = pedal
 		const hinge = new THREE.Group()
-		const hy = topY(HINGE_ZF, 0)
+		const hy = PAD_Y
 		hinge.position.set(0, hy, zw(HINGE_ZF))
 		mesh.position.set(0, -hy, -zw(HINGE_ZF))
 		hinge.add(mesh)
@@ -322,7 +322,7 @@ export function mountPedal(
 				s.t += d * 0.35
 				moving = true
 			} else s.t = s.target
-			s.hinge.rotation.x = -s.t * PRESS_ANGLE
+			s.hinge.rotation.x = s.t * PRESS_ANGLE
 			s.mat.emissiveIntensity = s.t * 0.09
 			if (s.t > lit) {
 				lit = s.t

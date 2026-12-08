@@ -139,11 +139,11 @@ const refs = [
 						// Cameras matched to each reference photo (position, lens, aim).
 						type View = { pos: [number, number, number]; fov: number; target?: [number, number, number]; up?: [number, number, number] }
 						const views: Record<string, View> = {
-							"front-high": { pos: [0, 420, 400], fov: 28, target: [0, 16, -5] },
+							"front-high": { pos: [0, 300, 480], fov: 26, target: [0, 14, -10] },
 							"front-low": { pos: [0, 30, 650], fov: 22, target: [0, 24, 0] },
 							side: { pos: [4000, 26, 0], fov: 4 },
 							top: { pos: [0, 4000, 0], fov: 4, up: [0, 0, -1] },
-							"top-angle": { pos: [509, 480, 318], fov: 24, target: [0, 16, 0] },
+							"top-angle": { pos: [530, 400, -282], fov: 24, target: [0, 16, 0] },
 							"back-corner": { pos: [-339, 450, -543], fov: 24, target: [0, 14, 0] },
 							"low-end": { pos: [230, 150, 430], fov: 26 },
 						}

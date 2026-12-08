@@ -1,0 +1,963 @@
+---
+import "@fontsource/unbounded/500.css"
+import "@fontsource/unbounded/800.css"
+import "@fontsource/ibm-plex-mono/400.css"
+import "@fontsource/ibm-plex-mono/600.css"
+
+const base = import.meta.env.BASE_URL
+const repo = "https://github.com/markjaquith/laminar-terrace"
+const title = "Laminar Terrace: a featherweight driver for the Stream Deck Pedal"
+const description =
+	"A tiny background process that turns Elgato Stream Deck Pedal presses into keystrokes on macOS. About 5 MB of RAM, idle CPU, one TOML file."
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta name="theme-color" content="#07050d" />
+		<link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+	</head>
+	<body>
+		<div class="strata" aria-hidden="true"></div>
+
+		<header class="top">
+			<span class="mark">LT</span>
+			<nav>
+				<a href="#numbers">numbers</a>
+				<a href="#config">config</a>
+				<a href="#install">install</a>
+				<a href={repo}>github</a>
+			</nav>
+		</header>
+
+		<main>
+			<section class="hero">
+				<p class="eyebrow">for the Elgato Stream Deck Pedal · macOS</p>
+				<h1>
+					<span class="l1">Laminar</span>
+					<span class="l2">Terrace</span>
+				</h1>
+				<p class="lede">
+					Pedal in, keystrokes out. A tiny background process that replaces the
+					Stream Deck app for the one thing your foot pedal needs.
+				</p>
+
+				<div class="rig">
+					<div class="pedal" id="pedal">
+						<button class="p side" data-pedal="left" aria-label="Left pedal">
+							<span class="tread"></span><span class="tag">1</span>
+						</button>
+						<button class="p big" data-pedal="center" aria-label="Center pedal">
+							<span class="tread"></span><span class="tag">2</span>
+						</button>
+						<button class="p side" data-pedal="right" aria-label="Right pedal">
+							<span class="tread"></span><span class="tag">3</span>
+						</button>
+					</div>
+					<div class="readout">
+						<div class="keycap" id="keycap" data-state="idle">
+							<span id="keycap-text">—</span>
+						</div>
+						<ol class="log" id="log" aria-live="polite">
+							<li class="hint">
+								Press the pedals (click and hold, or keys 1 · 2 · 3)
+							</li>
+						</ol>
+					</div>
+				</div>
+			</section>
+
+			<section class="numbers" id="numbers">
+				<h2>Same pedal, a fraction of the weight</h2>
+				<div class="meters">
+					<div class="meter">
+						<div class="meter-head">
+							<span class="who">Stream Deck app</span>
+							<span class="val dim">350+ MB</span>
+						</div>
+						<div class="bar"><span class="fill violet" style="--w: 100%"></span></div>
+					</div>
+					<div class="meter">
+						<div class="meter-head">
+							<span class="who">Laminar Terrace</span>
+							<span class="val glow-green">~5 MB</span>
+						</div>
+						<div class="bar"><span class="fill green" style="--w: 1.4%"></span></div>
+					</div>
+				</div>
+				<dl class="facts">
+					<div>
+						<dt>1</dt>
+						<dd>
+							process. The Stream Deck app ran seven on the author’s Mac, including two
+							embedded Chromium renderers.
+						</dd>
+					</div>
+					<div>
+						<dt>0%</dt>
+						<dd>
+							CPU at rest. It waits on the USB read and only wakes when a pedal
+							moves.
+						</dd>
+					</div>
+					<div>
+						<dt>1.4 MB</dt>
+						<dd>binary. Written in Rust. No GUI, no web view, no plugins.</dd>
+					</div>
+				</dl>
+			</section>
+
+			<section class="scope">
+				<p>
+					<strong>Just the pedal.</strong> This is not a Stream Deck replacement. It
+					doesn't drive the button or screen models (Stream Deck, +, XL, Mini,
+					Neo). It speaks to one device: the three-pedal <span class="glow-violet">Stream Deck Pedal</span>, on macOS.
+				</p>
+			</section>
+
+			<section class="config" id="config">
+				<h2>One TOML file</h2>
+				<p class="sub">
+					<code>~/.config/laminar-terrace/config.toml</code>. Save it and changes
+					apply immediately; a bad edit keeps the last good config.
+				</p>
+				<div class="split">
+					<pre class="toml"><code><span class="k">hold_threshold_ms</span> = <span class="n">250</span>
+
+<span class="s">[pedal.left]</span>
+<span class="k">press</span> = <span class="v">"cmd+shift+4"</span>
+
+<span class="s">[pedal.center]</span>
+<span class="k">hold</span> = <span class="v">"shift+alt+d"</span>   <span class="c"># push-to-talk</span>
+
+<span class="s">[pedal.right]</span>
+<span class="k">press</span> = <span class="v">"cmd+z"</span>         <span class="c"># tap</span>
+<span class="k">hold</span>  = <span class="v">"f13"</span>           <span class="c"># or hold</span>
+
+<span class="s">[[profile]]</span>
+<span class="k">apps</span> = [<span class="v">"com.tinyspeck.slackmacgap"</span>]
+<span class="s">[profile.pedal.left]</span>
+<span class="k">press</span> = <span class="v">"cmd+k"</span></code></pre>
+
+					<ul class="modes">
+						<li>
+							<h3><span class="glow-violet">press</span></h3>
+							<p>Sends the combo once, the moment the pedal goes down.</p>
+							<div class="tl">
+								<span class="row"><i>pedal</i><span class="track"><b class="seg foot" style="--a:10%;--b:80%"></b></span></span>
+								<span class="row"><i>keys</i><span class="track"><b class="seg tick" style="--a:10%;--b:13%"></b></span></span>
+							</div>
+						</li>
+						<li>
+							<h3><span class="glow-green">hold</span></h3>
+							<p>Keys stay down for as long as your foot does. Made for push-to-talk.</p>
+							<div class="tl">
+								<span class="row"><i>pedal</i><span class="track"><b class="seg foot" style="--a:10%;--b:80%"></b></span></span>
+								<span class="row"><i>keys</i><span class="track"><b class="seg held" style="--a:10%;--b:80%"></b></span></span>
+							</div>
+						</li>
+						<li>
+							<h3><span class="glow-violet">press</span> + <span class="glow-green">hold</span></h3>
+							<p>
+								Tap and it sends <em>press</em> on release. Stay down past the threshold
+								and it becomes a <em>hold</em>.
+							</p>
+							<div class="tl">
+								<span class="row"><i>tap</i><span class="track"><b class="seg foot" style="--a:10%;--b:22%"></b><b class="seg tick" style="--a:22%;--b:25%"></b></span></span>
+								<span class="row"><i>hold</i><span class="track"><b class="seg foot" style="--a:10%;--b:80%"></b><b class="seg held" style="--a:35%;--b:80%"></b></span></span>
+							</div>
+						</li>
+						<li>
+							<h3>profiles</h3>
+							<p>
+								Per-app overrides, matched by bundle ID or name when the pedal goes
+								down.
+							</p>
+						</li>
+					</ul>
+				</div>
+			</section>
+
+			<section class="install" id="install">
+				<h2>Install</h2>
+				<pre class="term"><code><span class="pr">$</span> cargo install --git {repo}
+<span class="pr">$</span> laminar-terrace install      <span class="c"># starts now and at login</span>
+<span class="pr">$</span> laminar-terrace debug        <span class="c"># live view of what each pedal sends</span></code></pre>
+				<ol class="steps">
+					<li>Quit the Stream Deck app. Only one program can hold the pedal.</li>
+					<li>
+						Allow <code>laminar-terrace</code> in System Settings → Privacy &amp;
+						Security → Accessibility, so it can type for you.
+					</li>
+				</ol>
+			</section>
+		</main>
+
+		<footer>
+			<span>MIT licensed · <a href={repo}>source on GitHub</a></span>
+			<span class="dim">Stream Deck → Laminar Terrace. You get it.</span>
+		</footer>
+
+		<script>
+			type Pedal = "left" | "center" | "right"
+			type Binding = { press?: string; hold?: string; t?: number }
+
+			const bindings: Record<Pedal, Binding> = {
+				left: { press: "⇧⌘4" },
+				center: { hold: "⌥⇧D" },
+				right: { press: "⌘Z", hold: "F13", t: 250 },
+			}
+
+			const logEl = document.getElementById("log")!
+			const keycap = document.getElementById("keycap")!
+			const keycapText = document.getElementById("keycap-text")!
+			const state = new Map<
+				Pedal,
+				{ t0: number; timer?: number; holding?: string }
+			>()
+			const held = new Set<string>()
+
+			function log(pedal: Pedal, kind: "press" | "hold" | "release", combo: string, why: string) {
+				logEl.querySelector(".hint")?.remove()
+				const li = document.createElement("li")
+				li.className = kind
+				li.innerHTML = `<span class="who">${pedal}</span><span class="what">${kind}</span><span class="combo">${combo}</span><span class="why">${why}</span>`
+				logEl.prepend(li)
+				while (logEl.children.length > 5) logEl.lastElementChild?.remove()
+			}
+
+			function flash(combo: string) {
+				keycapText.textContent = combo
+				keycap.dataset.state = "press"
+				keycap.getAnimations().forEach((a) => a.cancel())
+				keycap.animate(
+					[{ transform: "translateY(3px)" }, { transform: "translateY(0)" }],
+					{ duration: 180 },
+				)
+				setTimeout(() => {
+					if (keycap.dataset.state === "press") renderHeld()
+				}, 450)
+			}
+
+			function renderHeld() {
+				const combos = [...held]
+				keycap.dataset.state = combos.length ? "hold" : "idle"
+				keycapText.textContent = combos.length ? combos.join(" + ") : "—"
+			}
+
+			function startHold(pedal: Pedal, combo: string, why: string) {
+				held.add(combo)
+				state.get(pedal)!.holding = combo
+				log(pedal, "hold", combo, why)
+				renderHeld()
+			}
+
+			function down(pedal: Pedal) {
+				if (state.has(pedal)) return
+				const b = bindings[pedal]
+				const s = { t0: performance.now() } as { t0: number; timer?: number; holding?: string }
+				state.set(pedal, s)
+				document.querySelector(`[data-pedal="${pedal}"]`)?.classList.add("down")
+				if (b.press && b.hold) {
+					s.timer = window.setTimeout(() => {
+						s.timer = undefined
+						startHold(pedal, b.hold!, `after ${b.t}ms`)
+					}, b.t)
+				} else if (b.hold) {
+					startHold(pedal, b.hold, "on down")
+				} else if (b.press) {
+					log(pedal, "press", b.press, "sent once")
+					flash(b.press)
+				}
+			}
+
+			function up(pedal: Pedal) {
+				const s = state.get(pedal)
+				if (!s) return
+				state.delete(pedal)
+				document.querySelector(`[data-pedal="${pedal}"]`)?.classList.remove("down")
+				const ms = Math.round(performance.now() - s.t0)
+				const b = bindings[pedal]
+				if (s.timer !== undefined) {
+					clearTimeout(s.timer)
+					log(pedal, "press", b.press!, `tap ${ms}ms`)
+					flash(b.press!)
+				} else if (s.holding) {
+					held.delete(s.holding)
+					log(pedal, "release", s.holding, `held ${ms}ms`)
+					renderHeld()
+				}
+			}
+
+			document.querySelectorAll<HTMLButtonElement>("[data-pedal]").forEach((el) => {
+				const pedal = el.dataset.pedal as Pedal
+				el.addEventListener("pointerdown", (e) => {
+					el.setPointerCapture(e.pointerId)
+					down(pedal)
+				})
+				el.addEventListener("pointerup", () => up(pedal))
+				el.addEventListener("pointercancel", () => up(pedal))
+				el.addEventListener("contextmenu", (e) => e.preventDefault())
+			})
+
+			const keys: Record<string, Pedal> = { "1": "left", "2": "center", "3": "right" }
+			addEventListener("keydown", (e) => {
+				const p = keys[e.key]
+				if (p && !e.repeat && !e.metaKey && !e.ctrlKey) down(p)
+			})
+			addEventListener("keyup", (e) => {
+				const p = keys[e.key]
+				if (p) up(p)
+			})
+			addEventListener("blur", () => (Object.keys(bindings) as Pedal[]).forEach(up))
+		</script>
+	</body>
+</html>
+
+<style is:global>
+	:root {
+		--bg: #07050d;
+		--bg2: #0d0a17;
+		--ink: #ece7f7;
+		--dim: #8b84a6;
+		--line: #241d38;
+		--violet: #b56cff;
+		--green: #3dff9a;
+		--display: "Unbounded", system-ui, sans-serif;
+		--mono: "IBM Plex Mono", ui-monospace, monospace;
+		color-scheme: dark;
+	}
+
+	* {
+		box-sizing: border-box;
+	}
+
+	html {
+		background: var(--bg);
+		scroll-behavior: smooth;
+	}
+
+	body {
+		margin: 0;
+		color: var(--ink);
+		font: 400 15px/1.65 var(--mono);
+		-webkit-font-smoothing: antialiased;
+		overflow-x: hidden;
+	}
+
+	a {
+		color: var(--green);
+		text-decoration-color: color-mix(in srgb, var(--green) 40%, transparent);
+		text-underline-offset: 3px;
+	}
+
+	a:hover {
+		text-shadow: 0 0 12px var(--green);
+	}
+
+	code {
+		font-family: var(--mono);
+		color: var(--violet);
+	}
+
+	.dim {
+		color: var(--dim);
+	}
+
+	.glow-green {
+		color: var(--green);
+		text-shadow:
+			0 0 6px color-mix(in srgb, var(--green) 70%, transparent),
+			0 0 24px color-mix(in srgb, var(--green) 40%, transparent);
+	}
+
+	.glow-violet {
+		color: var(--violet);
+		text-shadow:
+			0 0 6px color-mix(in srgb, var(--violet) 70%, transparent),
+			0 0 24px color-mix(in srgb, var(--violet) 40%, transparent);
+	}
+
+	/* Terraced strata drifting slowly behind everything. */
+	.strata {
+		position: fixed;
+		inset: -20% 0 0 0;
+		z-index: -1;
+		background:
+			radial-gradient(60% 40% at 15% 10%, #b56cff22, transparent 70%),
+			radial-gradient(50% 35% at 90% 35%, #3dff9a14, transparent 70%),
+			repeating-linear-gradient(
+				to bottom,
+				transparent 0 46px,
+				#b56cff0d 46px 47px,
+				transparent 47px 92px,
+				#3dff9a0a 92px 93px
+			);
+		mask-image: linear-gradient(to bottom, black, transparent 90%);
+		animation: drift 40s linear infinite;
+	}
+
+	@keyframes drift {
+		to {
+			transform: translateY(186px);
+		}
+	}
+
+	.top {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		max-width: 1040px;
+		margin: 0 auto;
+		padding: 22px 24px;
+	}
+
+	.mark {
+		font: 800 15px var(--display);
+		letter-spacing: 0.08em;
+		color: var(--bg);
+		background: var(--green);
+		padding: 4px 8px;
+		border-radius: 6px;
+		box-shadow: 0 0 18px #3dff9a88;
+	}
+
+	nav {
+		display: flex;
+		gap: 22px;
+		font-size: 13px;
+	}
+
+	nav a {
+		color: var(--dim);
+		text-decoration: none;
+	}
+
+	nav a:hover {
+		color: var(--ink);
+	}
+
+	main {
+		max-width: 1040px;
+		margin: 0 auto;
+		padding: 0 24px;
+	}
+
+	section {
+		padding: 72px 0;
+	}
+
+	h2 {
+		font: 500 clamp(22px, 3.2vw, 32px) / 1.2 var(--display);
+		margin: 0 0 28px;
+		letter-spacing: -0.01em;
+	}
+
+	h3 {
+		font: 600 15px var(--mono);
+		margin: 0 0 4px;
+	}
+
+	/* Hero */
+	.hero {
+		padding-top: 48px;
+	}
+
+	.eyebrow {
+		color: var(--green);
+		font-size: 13px;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		margin: 0 0 18px;
+	}
+
+	h1 {
+		font: 800 clamp(52px, 11vw, 128px) / 0.92 var(--display);
+		letter-spacing: -0.035em;
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+	}
+
+	h1 .l1 {
+		color: var(--ink);
+		text-shadow: 0 0 40px #b56cff55;
+	}
+
+	h1 .l2 {
+		color: var(--violet);
+		text-shadow:
+			0 0 12px #b56cffcc,
+			0 0 42px #b56cff88,
+			0 0 90px #b56cff44;
+		padding-left: 0.6em;
+	}
+
+	.lede {
+		max-width: 34em;
+		font-size: 17px;
+		color: #cfc8e2;
+		margin: 32px 0 56px;
+	}
+
+	.rig {
+		display: grid;
+		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+		gap: 32px;
+		align-items: center;
+	}
+
+	.pedal {
+		display: grid;
+		grid-template-columns: 1fr 1.7fr 1fr;
+		gap: 12px;
+		padding: 22px;
+		border-radius: 22px;
+		background: linear-gradient(180deg, #151025, #0c0916);
+		border: 1px solid var(--line);
+		box-shadow:
+			inset 0 1px 0 #ffffff0d,
+			0 30px 60px -20px #000,
+			0 0 0 1px #00000080;
+		perspective: 600px;
+		user-select: none;
+		touch-action: none;
+	}
+
+	.p {
+		position: relative;
+		height: 210px;
+		border: 0;
+		border-radius: 14px;
+		background: linear-gradient(180deg, #2a2340, #17122a);
+		box-shadow:
+			inset 0 2px 0 #ffffff14,
+			0 10px 0 #05030a,
+			0 12px 24px #000a;
+		cursor: pointer;
+		transform-origin: 50% 100%;
+		transition:
+			transform 0.08s,
+			box-shadow 0.08s,
+			background 0.15s;
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	.p.side {
+		height: 170px;
+		align-self: end;
+	}
+
+	.tread {
+		position: absolute;
+		inset: 16px 14px 36px;
+		border-radius: 8px;
+		background: repeating-linear-gradient(
+			to bottom,
+			#ffffff0a 0 3px,
+			transparent 3px 11px
+		);
+	}
+
+	.tag {
+		position: absolute;
+		bottom: 10px;
+		left: 0;
+		right: 0;
+		font: 600 11px var(--mono);
+		color: var(--dim);
+	}
+
+	.p:hover {
+		background: linear-gradient(180deg, #312850, #1a1430);
+	}
+
+	.p:focus-visible {
+		outline: 2px solid var(--green);
+		outline-offset: 3px;
+	}
+
+	.p.down {
+		transform: rotateX(14deg) translateY(6px);
+		box-shadow:
+			inset 0 2px 0 #ffffff1a,
+			0 4px 0 #05030a,
+			0 0 28px #3dff9a66,
+			0 0 0 1px #3dff9a;
+		background: linear-gradient(180deg, #1d3a33, #10201f);
+	}
+
+	.p.down .tag {
+		color: var(--green);
+	}
+
+	.readout {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+
+	.keycap {
+		align-self: flex-start;
+		min-width: 120px;
+		padding: 14px 22px;
+		border-radius: 12px;
+		font: 500 28px var(--display);
+		text-align: center;
+		background: #0f0b1c;
+		border: 1px solid var(--line);
+		color: var(--dim);
+		transition:
+			color 0.15s,
+			box-shadow 0.15s,
+			border-color 0.15s;
+	}
+
+	.keycap[data-state="press"] {
+		color: var(--violet);
+		border-color: var(--violet);
+		box-shadow:
+			0 0 24px #b56cff66,
+			inset 0 0 18px #b56cff22;
+	}
+
+	.keycap[data-state="hold"] {
+		color: var(--green);
+		border-color: var(--green);
+		box-shadow:
+			0 0 28px #3dff9a66,
+			inset 0 0 18px #3dff9a22;
+		animation: pulse 1.2s ease-in-out infinite;
+	}
+
+	@keyframes pulse {
+		50% {
+			box-shadow:
+				0 0 40px #3dff9a99,
+				inset 0 0 24px #3dff9a33;
+		}
+	}
+
+	.log {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		min-height: 160px;
+		font-size: 13px;
+	}
+
+	.log li {
+		display: grid;
+		grid-template-columns: 56px 64px 56px 1fr;
+		gap: 8px;
+		padding: 5px 0;
+		border-bottom: 1px solid #1a1529;
+		animation: in 0.25s ease-out;
+	}
+
+	.log li:not(:first-child) {
+		opacity: 0.55;
+	}
+
+	.log .hint {
+		display: block;
+		color: var(--dim);
+		border: 0;
+	}
+
+	.log .who {
+		color: var(--dim);
+	}
+
+	.log .what {
+		font-weight: 600;
+		text-transform: uppercase;
+		font-size: 11px;
+		letter-spacing: 0.08em;
+		align-self: center;
+	}
+
+	.log .press .what,
+	.log .press .combo {
+		color: var(--violet);
+	}
+
+	.log .hold .what,
+	.log .hold .combo {
+		color: var(--green);
+	}
+
+	.log .release .what {
+		color: #7aa6ff;
+	}
+
+	.log .why {
+		color: var(--dim);
+	}
+
+	@keyframes in {
+		from {
+			opacity: 0;
+			transform: translateX(-6px);
+		}
+	}
+
+	/* Numbers */
+	.meters {
+		display: grid;
+		gap: 22px;
+		margin-bottom: 48px;
+	}
+
+	.meter-head {
+		display: flex;
+		justify-content: space-between;
+		margin-bottom: 8px;
+	}
+
+	.val {
+		font: 500 22px var(--display);
+	}
+
+	.bar {
+		height: 14px;
+		border-radius: 99px;
+		background: #120e20;
+		border: 1px solid var(--line);
+		overflow: hidden;
+	}
+
+	.fill {
+		display: block;
+		height: 100%;
+		width: max(var(--w), 6px);
+		border-radius: 99px;
+	}
+
+	.fill.violet {
+		background: linear-gradient(90deg, #6d3aa8, var(--violet));
+		box-shadow: 0 0 18px #b56cff88;
+	}
+
+	.fill.green {
+		background: var(--green);
+		box-shadow: 0 0 14px var(--green);
+	}
+
+	.facts {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 28px;
+		margin: 0;
+	}
+
+	.facts dt {
+		font: 800 40px var(--display);
+		color: var(--green);
+		text-shadow: 0 0 22px #3dff9a77;
+	}
+
+	.facts dd {
+		margin: 4px 0 0;
+		color: #bdb6d3;
+		font-size: 14px;
+	}
+
+	/* Scope */
+	.scope {
+		padding: 8px 0;
+	}
+
+	.scope p {
+		margin: 0;
+		padding: 22px 26px;
+		border-left: 3px solid var(--violet);
+		background: linear-gradient(90deg, #b56cff14, transparent);
+		box-shadow: -6px 0 18px -8px var(--violet);
+		max-width: 46em;
+	}
+
+	/* Config */
+	.sub {
+		color: var(--dim);
+		margin: -16px 0 32px;
+	}
+
+	.split {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 40px;
+		align-items: start;
+	}
+
+	pre {
+		margin: 0;
+		padding: 22px 24px;
+		border-radius: 14px;
+		background: #0b0814;
+		border: 1px solid var(--line);
+		overflow-x: auto;
+		font-size: 13.5px;
+		line-height: 1.7;
+		box-shadow: 0 0 0 1px #000, 0 20px 50px -20px #b56cff33;
+	}
+
+	pre code {
+		color: var(--ink);
+	}
+
+	.toml .s {
+		color: var(--violet);
+	}
+
+	.toml .k {
+		color: #e6e0f5;
+	}
+
+	.toml .v {
+		color: var(--green);
+	}
+
+	.toml .n {
+		color: #ffd479;
+	}
+
+	pre .c {
+		color: #5f5878;
+	}
+
+	.modes {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: grid;
+		gap: 26px;
+	}
+
+	.modes p {
+		margin: 0 0 10px;
+		color: #bdb6d3;
+		font-size: 14px;
+	}
+
+	.tl {
+		display: grid;
+		gap: 5px;
+	}
+
+	.tl .row {
+		position: relative;
+		display: block;
+		height: 14px;
+	}
+
+	.tl i {
+		position: absolute;
+		left: 0;
+		font-style: normal;
+		font-size: 10px;
+		line-height: 14px;
+		color: #5f5878;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+	}
+
+	.tl .track {
+		position: absolute;
+		left: 52px;
+		right: 0;
+		top: 0;
+		bottom: 0;
+		background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px
+			no-repeat;
+	}
+
+	.seg {
+		position: absolute;
+		top: 2px;
+		height: 10px;
+		border-radius: 3px;
+		left: var(--a);
+		width: calc(var(--b) - var(--a));
+	}
+
+	.seg.foot {
+		background: #3a3254;
+	}
+
+	.seg.tick {
+		background: var(--violet);
+		box-shadow: 0 0 10px var(--violet);
+	}
+
+	.seg.held {
+		background: var(--green);
+		box-shadow: 0 0 10px var(--green);
+		height: 6px;
+		top: 4px;
+	}
+
+	/* Install */
+	.term .pr {
+		color: var(--green);
+	}
+
+	.steps {
+		margin: 24px 0 0;
+		padding-left: 1.2em;
+		color: #bdb6d3;
+	}
+
+	.steps li {
+		margin-bottom: 6px;
+	}
+
+	footer {
+		max-width: 1040px;
+		margin: 40px auto 0;
+		padding: 28px 24px 48px;
+		border-top: 1px solid var(--line);
+		display: flex;
+		justify-content: space-between;
+		gap: 16px;
+		flex-wrap: wrap;
+		font-size: 13px;
+	}
+
+	@media (max-width: 820px) {
+		.rig,
+		.split,
+		.facts {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.eyebrow {
+			font-size: 11px;
+		}
+
+		.p {
+			height: 160px;
+		}
+
+		.p.side {
+			height: 130px;
+		}
+
+		nav a:not(:last-child) {
+			display: none;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.strata,
+		.keycap[data-state="hold"] {
+			animation: none;
+		}
+	}
+</style>

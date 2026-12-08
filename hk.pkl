@@ -8,6 +8,7 @@ local formatters = new Mapping<String, Step> {
 	}
 	["web-format"] {
 		glob = List("*.json", "*.yml", "*.md")
+		exclude = List("site/package-lock.json")
 		check = "oxfmt --check {{files}}"
 		fix = "oxfmt --write {{files}}"
 	}

@@ -104,18 +104,18 @@ const description =
 					<div>
 						<dt>1</dt>
 						<dd>
-							process (not a ton like the Stream Deck app).
+							One process (not a ton like the Stream Deck app).
 						</dd>
 					</div>
 					<div>
-						<dt>Idle</dt>
+						<dt>0%</dt>
 						<dd>
-							CPU at rest. It does nothing until you press the pedal.
+							Idle CPU at rest. It does nothing until you press the pedal.
 						</dd>
 					</div>
 					<div>
-						<dt>Tiny</dt>
-						<dd>binary. Rust (sigh). No GUI. Simple.</dd>
+						<dt>1.4 MB</dt>
+						<dd>Tiny binary. Rust (sigh). No GUI. Simple.</dd>
 					</div>
 				</dl>
 			</section>
@@ -182,8 +182,7 @@ const description =
 						<li>
 							<h3>profiles</h3>
 							<p>
-								Per-app overrides, matched by bundle ID or name when the pedal goes
-								down.
+								Per-app overrides, matched by bundle ID or name.
 							</p>
 						</li>
 					</ul>
@@ -193,14 +192,11 @@ const description =
 			<section class="install" id="install">
 				<h2>Install</h2>
 				<pre class="term"><code><span class="pr">$</span> cargo install --git {repo}
-<span class="pr">$</span> laminar-terrace install      <span class="c"># starts now and at login</span>
-<span class="pr">$</span> laminar-terrace debug        <span class="c"># live view of what each pedal sends</span></code></pre>
+<span class="pr">$</span> laminar-terrace install<span class="c">      # starts now and at login</span>
+<span class="pr">$</span> laminar-terrace debug<span class="c">        # live view of what each pedal sends</span></code></pre>
 				<ol class="steps">
 					<li>
-						<strong>Uninstall the Stream Deck app.</strong> If the pedal is all you used it
-						for, you don't need it anymore, and only one program can hold the pedal at a
-						time. Drag it from Applications to the Trash, or at least quit it and turn
-						off its launch at login.
+						<strong>Uninstall the Stream Deck app.</strong>
 					</li>
 					<li>
 						Allow <code>laminar-terrace</code> in System Settings → Privacy &amp;
@@ -894,6 +890,11 @@ const description =
 	/* Install */
 	.term .pr {
 		color: var(--green);
+	}
+
+	.term .c {
+		user-select: none;
+		-webkit-user-select: none;
 	}
 
 	.steps {

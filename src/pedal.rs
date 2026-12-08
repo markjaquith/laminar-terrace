@@ -109,9 +109,8 @@ fn reader_loop<T: From<DeviceEvent>>(tx: &Sender<T>) {
             return;
         }
 
-        let reason = match pump(&device, &send) {
-            Some(reason) => reason,
-            None => return,
+        let Some(reason) = pump(&device, &send) else {
+            return;
         };
         if !send(DeviceEvent::Disconnected(reason.clone())) {
             return;

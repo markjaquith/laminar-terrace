@@ -491,13 +491,13 @@ export function mountPedal(
 				moving = true
 			} else s.t = s.target
 			s.hinge.rotation.x = s.t * PRESS_ANGLE
-			s.mat.emissiveIntensity = s.t * 0.035
+			s.mat.emissiveIntensity = s.t * 0.015
 			if (s.t > lit) {
 				lit = s.t
 				litX = pedal === "left" ? -100 : pedal === "right" ? 100 : 0
 			}
 		}
-		pressLight.intensity = lit * 0.45
+		pressLight.intensity = lit * 0.18
 		pressLight.position.x = litX
 		renderer.render(scene, camera)
 		if (moving) kick()

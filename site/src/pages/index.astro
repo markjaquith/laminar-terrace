@@ -38,9 +38,9 @@ const description =
 
 		<main>
 			<section class="hero">
-				<h1>
-					<span class="l1">Laminar</span>
-					<span class="l2">Terrace</span>
+				<h1 aria-label="Laminar Terrace">
+					<span class="l1"><s class="was" aria-hidden="true">Stream</s>Laminar</span>
+					<span class="l2"><s class="was" aria-hidden="true">Deck</s>Terrace</span>
 				</h1>
 				<p class="lede">
 					Trigger pedal actions while sipping CPU and using only 5MB of RAM.
@@ -162,7 +162,7 @@ const description =
 							<h3><span class="glow-violet">press</span></h3>
 							<p>Sends the combo once, the moment the pedal goes down.</p>
 							<div class="tl">
-								<span class="row"><i>pedal</i><span class="track"><b class="seg foot" style="--a:10%;--b:80%"></b></span></span>
+								<span class="row"><i>pedal</i><span class="track"><b class="seg pedal-down" style="--a:10%;--b:80%"></b></span></span>
 								<span class="row"><i>keys</i><span class="track"><b class="seg tick" style="--a:10%;--b:13%"></b></span></span>
 							</div>
 						</li>
@@ -170,7 +170,7 @@ const description =
 							<h3><span class="glow-green">hold</span></h3>
 							<p>Keys stay down for as long as your foot does. Made for push-to-talk.</p>
 							<div class="tl">
-								<span class="row"><i>pedal</i><span class="track"><b class="seg foot" style="--a:10%;--b:80%"></b></span></span>
+								<span class="row"><i>pedal</i><span class="track"><b class="seg pedal-down" style="--a:10%;--b:80%"></b></span></span>
 								<span class="row"><i>keys</i><span class="track"><b class="seg held" style="--a:10%;--b:80%"></b></span></span>
 							</div>
 						</li>
@@ -181,8 +181,8 @@ const description =
 								and it becomes a <em>hold</em>.
 							</p>
 							<div class="tl">
-								<span class="row"><i>tap</i><span class="track"><b class="seg foot" style="--a:10%;--b:22%"></b><b class="seg tick" style="--a:22%;--b:25%"></b></span></span>
-								<span class="row"><i>hold</i><span class="track"><b class="seg foot" style="--a:10%;--b:80%"></b><b class="seg held" style="--a:35%;--b:80%"></b></span></span>
+								<span class="row"><i>tap</i><span class="track"><b class="seg pedal-down" style="--a:10%;--b:22%"></b><b class="seg tick" style="--a:22%;--b:25%"></b></span></span>
+								<span class="row"><i>hold</i><span class="track"><b class="seg pedal-down" style="--a:10%;--b:80%"></b><b class="seg held" style="--a:35%;--b:80%"></b></span></span>
 							</div>
 						</li>
 						<li>
@@ -520,6 +520,27 @@ const description =
 		display: flex;
 		flex-wrap: wrap;
 		column-gap: 0.3em;
+	}
+
+	h1 .l1,
+	h1 .l2 {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* The old names, struck out above the new ones. */
+	h1 .was {
+		align-self: flex-start;
+		font-size: 0.3em;
+		line-height: 1.1;
+		letter-spacing: 0;
+		color: var(--dim);
+		opacity: 0.45;
+		text-shadow: none;
+		text-decoration: line-through;
+		text-decoration-thickness: 0.09em;
+		text-decoration-color: #ff5a7a;
+		margin: 0.35em 0 0.08em 0.05em;
 	}
 
 	h1 .l1 {
@@ -972,8 +993,12 @@ const description =
 		width: calc(var(--b) - var(--a));
 	}
 
-	.seg.foot {
-		background: #3a3254;
+	/* How long the pedal is held: a soft green bar. */
+	.seg.pedal-down {
+		background: #3dff9a59;
+		height: 4px;
+		top: 5px;
+		box-shadow: 0 0 6px #3dff9a33;
 	}
 
 	.seg.tick {

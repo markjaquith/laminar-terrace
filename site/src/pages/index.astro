@@ -50,7 +50,7 @@ const description =
 					<div class="pedal" id="pedal">
 						<canvas id="pedal-canvas" aria-label="Stream Deck Pedal: click and hold a pedal, or press 1, 2, 3"></canvas>
 						<div class="lefty" id="lefty">
-							<button type="button" id="lefty-btn">ACK-shully, I'm left-footed 😤</button>
+							<button type="button" id="lefty-btn">ACK-shully, I'm left-footed <span class="huff">😤</span></button>
 							<p id="lefty-msg">Happy to accommodate you! 😊</p>
 						</div>
 						<div class="foot" id="foot" aria-hidden="true">
@@ -638,6 +638,12 @@ const description =
 		padding: 9px 18px;
 		cursor: pointer;
 		box-shadow: 0 0 16px #3dff9a33;
+	}
+
+	.lefty .huff {
+		font-size: 1.5em;
+		line-height: 0;
+		vertical-align: -0.1em;
 	}
 
 	.lefty button:hover {

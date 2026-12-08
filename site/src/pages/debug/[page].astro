@@ -135,12 +135,13 @@ const refs = [
 						}
 
 						const views: Record<string, [number, number, number]> = {
-							"front-high": [0, 170, 520],
-							"front-low": [0, 45, 560],
-							side: [-560, 30, 0],
-							top: [0, 620, -0.01],
-							"top-angle": [-330, 400, -260],
-							"front-corner": [300, 300, 420],
+							// The model is turned 180° in the scene, so these mirror X and Z.
+							"front-high": [0, 170, -520],
+							"front-low": [0, 45, -560],
+							side: [560, 30, 0],
+							top: [0, 620, 0.01],
+							"top-angle": [330, 400, 260],
+							"front-corner": [-300, 300, -420],
 						}
 						setView = (name) => {
 							const v = views[name]

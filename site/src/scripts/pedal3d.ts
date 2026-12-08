@@ -226,6 +226,8 @@ export function mountPedal(
 	const rubber = new THREE.MeshStandardMaterial({ color: 0x050407, roughness: 1 })
 
 	const root = new THREE.Group()
+	// Face the viewer with the low, rounded end.
+	root.rotation.y = Math.PI
 	scene.add(root)
 
 	// Base: rubber feet, flange plate, recessed body.
@@ -281,8 +283,10 @@ export function mountPedal(
 	// Side pedals: a wide bevel on the outer edge, a crisper one on the inner.
 	const outer: Chamfer = [10, 11, 5]
 	const inner: Chamfer = [6, 5]
-	addPad("left", loft(edges.left, { start: 0, end: D - 2, lift: 2.5, left: outer, right: inner }))
-	addPad("right", loft(edges.right, { start: 0, end: D - 2, lift: 2.5, left: inner, right: outer }))
+	// The model is shown turned 180° (see below), so the pedal built on +X is
+	// the one on the viewer's left.
+	addPad("right", loft(edges.left, { start: 0, end: D - 2, lift: 2.5, left: outer, right: inner }))
+	addPad("left", loft(edges.right, { start: 0, end: D - 2, lift: 2.5, left: inner, right: outer }))
 	addPad("center", loft(edges.center, { start: 0, end: BAR_FROM - 1.5, left: [2, 2], right: [2, 2] }))
 
 	// A green light that blooms under whatever is pressed.

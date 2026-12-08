@@ -69,7 +69,7 @@ pub fn run(config_path: PathBuf) -> Result<()> {
 fn log_event(rt: &Runtime, event: &Event) {
     let line = match event {
         Event::Connected => "pedal connected".to_string(),
-        Event::Disconnected(reason) => format!("pedal disconnected: {reason}"),
+        Event::Disconnected(reason) => format!("pedal unavailable: {reason}"),
         Event::Edge { edge, app } => {
             let (pedal, dir) = match edge {
                 Edge::Down(p) => (p, "down"),

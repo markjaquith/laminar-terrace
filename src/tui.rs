@@ -261,7 +261,11 @@ impl App {
             let why = self.last_disconnect.as_deref().unwrap_or("waiting");
             format!("○ {why}").red()
         };
-        let mode = if self.rt.emitter.is_some() {
+        let mode = if self.rt.emitter.is_some() && !Emitter::has_permission(false) {
+            "LIVE, but no Accessibility permission: keystrokes are dropped"
+                .black()
+                .on_red()
+        } else if self.rt.emitter.is_some() {
             "LIVE: keystrokes are sent".black().on_green()
         } else {
             "DRY RUN: keystrokes are only shown".black().on_yellow()

@@ -17,8 +17,10 @@ laminar-terrace install   # start now and at login (launchd agent)
 
 Then:
 
-1. Quit the Stream Deck app and turn off its launch at login. It opens the
-   pedal exclusively, so only one app can use the pedal at a time.
+1. Uninstall the Stream Deck app. If the pedal is all you used it for, you
+   don't need it anymore. It opens the pedal exclusively, so only one app can
+   use the pedal at a time. If you keep it, at least quit it and turn off its
+   launch at login.
 2. Grant **Accessibility** permission to `~/.cargo/bin/laminar-terrace` in
    System Settings → Privacy & Security → Accessibility. It needs this to send
    keystrokes.

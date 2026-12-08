@@ -75,15 +75,15 @@ const description =
 							</svg>
 						</div>
 					</div>
-					<div class="readout">
+					<div class="readout" id="readout" data-fresh>
+						<p class="try" id="try">
+							<span class="arrow" aria-hidden="true"></span>
+							Try it out!
+						</p>
 						<div class="keycap" id="keycap" data-state="idle">
 							<span id="keycap-text">—</span>
 						</div>
-						<ol class="log" id="log" aria-live="polite">
-							<li class="hint">
-								Try it out!
-							</li>
-						</ol>
+						<ol class="log" id="log" aria-live="polite"></ol>
 					</div>
 				</div>
 			</section>
@@ -236,7 +236,6 @@ const description =
 
 			function log(pedal: Pedal, kind: "press" | "hold" | "release", combo: string, why: string) {
 				const logEl = $("log")
-				logEl.querySelector(".hint")?.remove()
 				const li = document.createElement("li")
 				li.className = kind
 				li.innerHTML = `<span class="who">${pedal}</span><span class="what">${kind}</span><span class="combo">${combo}</span><span class="why">${why}</span>`
@@ -273,6 +272,7 @@ const description =
 			}
 
 			function down(pedal: Pedal) {
+				delete $("readout").dataset.fresh
 				if (state.has(pedal)) return
 				const b = bindings[pedal]
 				const s = { t0: performance.now() } as { t0: number; timer?: number; holding?: string }
@@ -790,10 +790,54 @@ const description =
 		mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
 	}
 
-	.log .hint {
-		display: block;
-		color: var(--dim);
-		border: 0;
+	/* Before the first press: just a nudge toward the pedal. */
+	.readout[data-fresh] .keycap,
+	.readout[data-fresh] .log,
+	.readout:not([data-fresh]) .try {
+		display: none;
+	}
+
+	.try {
+		align-self: flex-start;
+		margin: 0;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		font: 600 18px var(--mono);
+		color: var(--green);
+		animation: throb 1.4s ease-in-out infinite;
+		transform-origin: left center;
+	}
+
+	.try .arrow::before {
+		content: "←";
+		display: inline-block;
+		font-size: 26px;
+		animation: nudge 1.4s ease-in-out infinite;
+	}
+
+	@keyframes throb {
+		0%,
+		100% {
+			transform: scale(1);
+			text-shadow: 0 0 6px #3dff9a55;
+		}
+		50% {
+			transform: scale(1.08);
+			text-shadow:
+				0 0 12px #3dff9acc,
+				0 0 28px #3dff9a66;
+		}
+	}
+
+	@keyframes nudge {
+		0%,
+		100% {
+			transform: translateX(0);
+		}
+		50% {
+			transform: translateX(-6px);
+		}
 	}
 
 	.log .who {
@@ -1091,8 +1135,27 @@ const description =
 		}
 	}
 
+	@media (max-width: 820px) {
+		.try .arrow::before {
+			content: "↑";
+			animation-name: nudge-up;
+		}
+	}
+
+	@keyframes nudge-up {
+		0%,
+		100% {
+			transform: translateY(0);
+		}
+		50% {
+			transform: translateY(-6px);
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.strata,
+		.try,
+		.try .arrow::before,
 		.keycap[data-state="hold"] {
 			animation: none;
 		}

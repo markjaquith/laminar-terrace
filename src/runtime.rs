@@ -1,7 +1,6 @@
 //! Glue shared by the daemon and the debug TUI: device events in, actions out.
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
 use notify::{RecursiveMode, Watcher};
@@ -160,9 +159,12 @@ fn dispatch(emitter: Option<&Emitter>, outputs: Vec<Output>, events: &mut Vec<Ev
     }
 }
 
-/// Watches the config file's directory and sends [`Msg::ConfigChanged`] on
-/// changes to the file. Keep the returned watcher alive.
-pub fn watch_config(path: &Path, tx: Sender<Msg>) -> notify::Result<notify::RecommendedWatcher> {
+/// Watches the config file's directory and calls `on_change` when the file
+/// changes. Keep the returned watcher alive.
+pub fn watch_config(
+    path: &Path,
+    on_change: impl Fn() + Send + 'static,
+) -> notify::Result<notify::RecommendedWatcher> {
     let dir = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -174,7 +176,7 @@ pub fn watch_config(path: &Path, tx: Sender<Msg>) -> notify::Result<notify::Reco
         if let Ok(event) = res
             && event.paths.iter().any(|p| p.file_name() == name.as_deref())
         {
-            let _ = tx.send(Msg::ConfigChanged);
+            on_change();
         }
     })?;
     watcher.watch(&dir, RecursiveMode::NonRecursive)?;

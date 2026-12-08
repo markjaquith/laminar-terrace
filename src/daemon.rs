@@ -22,9 +22,12 @@ pub fn run(config_path: PathBuf) -> Result<()> {
     log(&format!("config: {}", rt.config_path.display()));
     log_event(&rt, &loaded);
 
-    let _watcher = runtime::watch_config(&rt.config_path, tx.clone())
-        .map_err(|e| log(&format!("warning: not watching config for changes: {e}")))
-        .ok();
+    let reload = tx.clone();
+    let _watcher = runtime::watch_config(&rt.config_path, move || {
+        let _ = reload.send(Msg::ConfigChanged);
+    })
+    .map_err(|e| log(&format!("warning: not watching config for changes: {e}")))
+    .ok();
     let shutdown = tx.clone();
     ctrlc::set_handler(move || {
         let _ = shutdown.send(Msg::Shutdown);

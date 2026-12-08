@@ -7,6 +7,7 @@ mod keys;
 mod pedal;
 mod probe;
 mod runtime;
+mod tui;
 
 use std::path::PathBuf;
 
@@ -28,6 +29,12 @@ struct Cli {
 enum Command {
     /// Run the pedal driver (default)
     Run,
+    /// Live TUI showing pedal presses and the keystrokes they trigger
+    Debug {
+        /// Actually send keystrokes (default: dry run, only show them)
+        #[arg(long)]
+        send: bool,
+    },
     /// Validate the config file and print the resolved bindings
     Check,
     /// Print raw HID reports from the pedal
@@ -39,6 +46,7 @@ fn main() -> Result<()> {
     let config_path = cli.config.unwrap_or_else(config::default_path);
     match cli.command.unwrap_or(Command::Run) {
         Command::Run => daemon::run(config_path),
+        Command::Debug { send } => tui::run(config_path, send),
         Command::Check => check(&config_path),
         Command::Probe => probe::run(),
     }

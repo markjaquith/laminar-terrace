@@ -490,11 +490,12 @@ const description =
 	}
 
 	h1 {
-		font: 800 clamp(52px, 11vw, 128px) / 0.92 var(--display);
+		font: 800 clamp(40px, 9.2vw - 4px, 92px) / 0.92 var(--display);
 		letter-spacing: -0.035em;
 		margin: 0;
 		display: flex;
-		flex-direction: column;
+		flex-wrap: wrap;
+		column-gap: 0.3em;
 	}
 
 	h1 .l1 {
@@ -508,7 +509,6 @@ const description =
 			0 0 12px #b56cffcc,
 			0 0 42px #b56cff88,
 			0 0 90px #b56cff44;
-		padding-left: 0.6em;
 	}
 
 	.lede {
@@ -923,6 +923,17 @@ const description =
 
 		nav a:not(:last-child) {
 			display: none;
+		}
+	}
+
+	@media (max-width: 460px) {
+		h1 {
+			font-size: 52px;
+			flex-direction: column;
+		}
+
+		h1 .l2 {
+			padding-left: 0.6em;
 		}
 	}
 

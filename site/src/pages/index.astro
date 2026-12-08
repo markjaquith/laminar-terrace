@@ -52,27 +52,19 @@ const description =
 					<div class="pedal" id="pedal">
 						<canvas id="pedal-canvas" aria-label="Stream Deck Pedal: click and hold a pedal, or press 1, 2, 3"></canvas>
 						<div class="foot" id="foot" aria-hidden="true">
-							<svg viewBox="0 0 140 300">
-							<!-- Top of a bare right foot, seen looking down; the shin fades out. -->
+							<svg viewBox="0 0 128 240">
+							<!-- A bare right foot from above, big toe on the inside. -->
 							<defs>
-							<radialGradient id="foot-skin" cx="0.45" cy="0.28" r="0.7"><stop offset="0" stop-color="#f9dcbc"/><stop offset="0.55" stop-color="#ecbb92"/><stop offset="1" stop-color="#d29870"/></radialGradient>
-							<linearGradient id="foot-nail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7f0"/><stop offset="1" stop-color="#f1cdb2"/></linearGradient>
-							<linearGradient id="foot-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.62" stop-color="#fff"/><stop offset="0.98" stop-color="#fff" stop-opacity="0"/></linearGradient>
-							<mask id="foot-mask"><rect width="140" height="300" fill="url(#foot-fade)"/></mask>
+							<radialGradient id="foot-skin" cx="0.42" cy="0.32" r="0.85"><stop offset="0" stop-color="#ffe2c6"/><stop offset="0.55" stop-color="#f3c39b"/><stop offset="1" stop-color="#dca07a"/></radialGradient>
+							<linearGradient id="foot-nail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff9f4"/><stop offset="1" stop-color="#f6d6c2"/></linearGradient>
 							</defs>
-							<g mask="url(#foot-mask)">
-							<path fill="url(#foot-skin)" stroke="#2a170c" stroke-width="2.4" stroke-linejoin="round" d="M40 300L38 200C37 186 30 178 28 166C26 150 22 128 20 104C18 86 18 64 22 44C25 24 32 12 42 12C52 12 57 22 57 32C57 35 58 37 60 37C60 26 63 17 69 17C75 17 77 26 77 35C77 38 78 41 80 41C80 33 83 27 88 27C93 27 94 35 93 42C93 45 94 48 96 48C96 42 99 38 103 39C107 40 108 47 106 54C106 56 107 58 109 58C110 55 113 54 116 56C119 59 118 67 115 74C114 96 110 120 104 142C100 158 100 170 98 180C96 190 92 196 92 206L94 300"/>
-							<g fill="none" stroke="#b97f58" stroke-width="1.6" stroke-linecap="round" opacity="0.65">
-							<path d="M59.5 39L59.5 45"/><path d="M79.5 43L79.5 48"/><path d="M95.5 50L95.5 54"/><path d="M108.5 60L108.5 63"/>
-							<path d="M31 160C35 166 35 173 31 178"/>
-							</g>
-							</g>
-							<g fill="url(#foot-nail)" stroke="#b07a58" stroke-width="1">
-							<path d="M34 25C35 18 40 15 46 16C50 17 52 22 51 27C47 31 38 31 34 25Z"/>
-							<ellipse cx="69" cy="25" rx="4.6" ry="4"/>
-							<ellipse cx="88" cy="34" rx="3.7" ry="3.3"/>
-							<ellipse cx="103" cy="45.5" rx="3" ry="2.8"/>
-							<ellipse cx="116" cy="62" rx="2.3" ry="2.1"/>
+							<path fill="url(#foot-skin)" stroke="#a5653f" stroke-width="2.2" stroke-linejoin="round" d="M20 62 C20 32.2 27.9 14 38 14 C48.1 14 53.8 23.1 53.8 38 C53.8 41.5 58.2 41.5 58.2 38 C58.2 28.1 59.5 22 64 22 C68.5 22 69.8 29.2 69.8 41 C69.8 44.5 74.2 44.5 74.2 41 C74.2 34.2 75.1 30 79 30 C82.9 30 83.8 36.1 83.8 46 C83.8 49.5 88.2 49.5 88.2 46 C88.2 41.7 88.6 39 92 39 C95.4 39 95.8 44.3 95.8 53 C95.8 56.5 100.2 56.5 100.2 53 C100.2 51.1 100.4 50 103.5 50 C106.6 50 109 59.1 109 74 C110 100 108 132 104 160 C101 180 98 195 95 206 C91 226 79 234 64 234 C48 234 35 225 32 207 C29 186 25 160 22 134 C20 114 19 102 19 92 C19 80 20 70 20 62Z"/>
+							<g fill="url(#foot-nail)" stroke="#c98d68" stroke-width="0.9">
+							<rect x="31" y="20" width="15" height="12" rx="6"/>
+							<rect x="60.5" y="27.5" width="7.5" height="6.5" rx="3.2"/>
+							<rect x="75.8" y="35" width="6.5" height="5.8" rx="2.9"/>
+							<rect x="89.2" y="43.5" width="5.5" height="5" rx="2.5"/>
+							<rect x="101.3" y="54" width="4.4" height="4" rx="2"/>
 							</g>
 							</svg>
 						</div>
@@ -329,7 +321,7 @@ const description =
 				const w = 52 * view.pxPerMm()
 				foot.style.setProperty("--foot-w", `${w}px`)
 				foot.style.setProperty("--fx", `${e.clientX - w * 0.5}px`)
-				foot.style.setProperty("--fy", `${e.clientY - w * (300 / 140) * 0.2}px`)
+				foot.style.setProperty("--fy", `${e.clientY - w * (240 / 128) * 0.3}px`)
 				foot.classList.add("show")
 			}
 			canvas.addEventListener("pointermove", placeFoot)
@@ -573,7 +565,7 @@ const description =
 		pointer-events: none;
 		opacity: 0;
 		transform: translate(var(--fx), var(--fy)) rotate(-4deg) scale(var(--fs, 1));
-		transform-origin: 50% 20%;
+		transform-origin: 50% 30%;
 		transition:
 			opacity 0.15s,
 			filter 0.1s;

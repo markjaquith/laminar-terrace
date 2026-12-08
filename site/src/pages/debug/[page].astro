@@ -1,0 +1,282 @@
+---
+// Dev-only model inspector. Not built for production.
+export function getStaticPaths() {
+	return import.meta.env.DEV ? [{ params: { page: "pedal" } }] : []
+}
+
+const base = import.meta.env.BASE_URL
+const refs = [
+	{ file: "front-high.png", view: "front-high", label: "Front, above" },
+	{ file: "front-low.png", view: "front-low", label: "Front, eye level" },
+	{ file: "side.png", view: "side", label: "Side (front on left)" },
+	{ file: "top-angle.png", view: "top-angle", label: "Top, angled" },
+	{ file: "back-corner.png", view: "back-corner", label: "Back corner (USB)" },
+]
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="robots" content="noindex" />
+		<title>Pedal model debug</title>
+	</head>
+	<body>
+		<main>
+			<section class="stage">
+				<div class="bar">
+					<strong>Views</strong>
+					<button data-view="front-high">front above</button>
+					<button data-view="front-low">front eye level</button>
+					<button data-view="side">side</button>
+					<button data-view="top">top</button>
+					<button data-view="top-angle">top angled</button>
+					<button data-view="back-corner">back corner</button>
+				</div>
+				<div class="bar">
+					<strong>Show</strong>
+					<label><input type="checkbox" id="neutral" checked /> neutral light</label>
+					<label><input type="checkbox" id="wire" /> wireframe</label>
+					<label><input type="checkbox" id="helpers" checked /> grid + axes</label>
+					<label><input type="checkbox" id="bounds" checked /> 244×175×49 box</label>
+					<strong>Press</strong>
+					<button data-press="left">left</button>
+					<button data-press="center">center</button>
+					<button data-press="right">right</button>
+				</div>
+				<div id="host" class="host"><canvas id="canvas"></canvas></div>
+				<p class="hint">
+					Drag to orbit · right-drag to pan · scroll to zoom. Axes: <span class="x">X</span>
+					= width (right), <span class="y">Y</span> = up, <span class="z">Z</span> = toward
+					the front (heel end).
+				</p>
+				<code id="cam"></code>
+			</section>
+			<aside class="refs">
+				{
+					refs.map((r) => (
+						<figure data-view={r.view}>
+							<img src={`${base}debug-ref/${r.file}`} alt={r.label} />
+							<figcaption>{r.label}</figcaption>
+						</figure>
+					))
+				}
+			</aside>
+		</main>
+
+		<script>
+			import { mountPedal, DIMENSIONS, type Pedal } from "../../scripts/pedal3d"
+			import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
+
+			const host = document.getElementById("host")!
+			const canvas = document.getElementById("canvas") as HTMLCanvasElement
+			const cam = document.getElementById("cam")!
+
+			let setView: (name: string) => void = () => {}
+			const toggles: Record<string, (on: boolean) => void> = {}
+
+			const view = mountPedal(
+				host,
+				canvas,
+				{ down() {}, up() {} },
+				{
+					aspect: 0.7,
+					noPick: true,
+					onReady({ THREE, scene, camera, renderer, root, render }) {
+						const controls = new OrbitControls(camera, renderer.domElement)
+						controls.target.set(0, 20, 0)
+						controls.addEventListener("change", () => {
+							render()
+							const p = camera.position
+							cam.textContent = `camera (${p.x.toFixed(0)}, ${p.y.toFixed(0)}, ${p.z.toFixed(0)}) → target (${controls.target.x.toFixed(0)}, ${controls.target.y.toFixed(0)}, ${controls.target.z.toFixed(0)})`
+						})
+
+						// Neutral headlight so shape reads clearly from any angle.
+						const head = new THREE.DirectionalLight(0xffffff, 1.6)
+						camera.add(head)
+						head.position.set(0, 0, 1)
+						scene.add(camera)
+						toggles.neutral = (on) => {
+							head.visible = on
+							render()
+						}
+
+						const grid = new THREE.GridHelper(400, 40, 0x6a5a9c, 0x241d38)
+						const axes = new THREE.AxesHelper(150)
+						axes.position.y = 0.5
+						scene.add(grid, axes)
+
+						const { W, D, H } = DIMENSIONS
+						const box = new THREE.Box3Helper(
+							new THREE.Box3(new THREE.Vector3(-W / 2, 0, -D / 2), new THREE.Vector3(W / 2, H, D / 2)),
+							0xffd479,
+						)
+						scene.add(box)
+
+						toggles.helpers = (on) => {
+							grid.visible = on
+							axes.visible = on
+							render()
+						}
+						toggles.bounds = (on) => {
+							box.visible = on
+							render()
+						}
+						toggles.wire = (on) => {
+							root.traverse((o) => {
+								const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
+								if (m && "wireframe" in m) m.wireframe = on
+							})
+							render()
+						}
+
+						const views: Record<string, [number, number, number]> = {
+							"front-high": [0, 170, 520],
+							"front-low": [0, 45, 560],
+							side: [560, 30, 0],
+							top: [0, 620, 0.01],
+							"top-angle": [-330, 400, 260],
+							"back-corner": [300, 300, -420],
+						}
+						setView = (name) => {
+							const v = views[name]
+							if (!v) return
+							camera.position.set(...v)
+							controls.target.set(0, 20, 0)
+							controls.update()
+							document
+								.querySelectorAll("[data-view]")
+								.forEach((el) => el.classList.toggle("on", (el as HTMLElement).dataset.view === name))
+						}
+						setView("front-high")
+					},
+				},
+			)
+
+			document.querySelectorAll<HTMLElement>("[data-view]").forEach((el) =>
+				el.addEventListener("click", () => setView(el.dataset.view!)),
+			)
+			for (const id of ["neutral", "wire", "helpers", "bounds"]) {
+				const box = document.getElementById(id) as HTMLInputElement
+				box.addEventListener("change", () => toggles[id]?.(box.checked))
+			}
+			const pressed = new Set<Pedal>()
+			document.querySelectorAll<HTMLElement>("[data-press]").forEach((el) =>
+				el.addEventListener("click", () => {
+					const p = el.dataset.press as Pedal
+					const on = !pressed.has(p)
+					on ? pressed.add(p) : pressed.delete(p)
+					el.classList.toggle("on", on)
+					view.setDown(p, on)
+				}),
+			)
+		</script>
+	</body>
+</html>
+
+<style is:global>
+	body {
+		margin: 0;
+		background: #07050d;
+		color: #ddd6ee;
+		font: 13px/1.5 ui-monospace, monospace;
+	}
+
+	main {
+		display: grid;
+		grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+		gap: 20px;
+		padding: 20px;
+	}
+
+	.bar {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		align-items: center;
+		margin-bottom: 10px;
+	}
+
+	.bar strong {
+		color: #8b84a6;
+		margin-left: 6px;
+	}
+
+	button {
+		font: inherit;
+		background: #151025;
+		color: #ddd6ee;
+		border: 1px solid #2a2242;
+		border-radius: 6px;
+		padding: 4px 10px;
+		cursor: pointer;
+	}
+
+	button.on {
+		border-color: #3dff9a;
+		color: #3dff9a;
+	}
+
+	.host {
+		border: 1px solid #241d38;
+		border-radius: 10px;
+		overflow: hidden;
+		background: #0b0814;
+	}
+
+	.host canvas {
+		display: block;
+		width: 100%;
+	}
+
+	.hint {
+		color: #8b84a6;
+	}
+
+	.x {
+		color: #ff5555;
+	}
+
+	.y {
+		color: #55ff55;
+	}
+
+	.z {
+		color: #5599ff;
+	}
+
+	.refs {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		max-height: calc(100vh - 40px);
+		overflow-y: auto;
+		position: sticky;
+		top: 20px;
+	}
+
+	figure {
+		flex: none;
+		margin: 0;
+		background: #fff;
+		border-radius: 8px;
+		overflow: hidden;
+		cursor: pointer;
+		border: 2px solid transparent;
+	}
+
+	figure.on {
+		border-color: #3dff9a;
+	}
+
+	figure img {
+		display: block;
+		width: 100%;
+	}
+
+	figcaption {
+		background: #151025;
+		color: #ddd6ee;
+		padding: 4px 8px;
+	}
+</style>

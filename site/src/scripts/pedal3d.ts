@@ -100,6 +100,24 @@ function plate(w: number, d: number, r: number, h: number, y: number, mat: THREE
 	return m
 }
 
+export interface DebugOptions {
+	/** Height as a fraction of width. */
+	aspect?: number
+	/** Called after setup with handles for the debug page. */
+	onReady?(d: {
+		THREE: typeof THREE
+		scene: THREE.Scene
+		camera: THREE.PerspectiveCamera
+		renderer: THREE.WebGLRenderer
+		root: THREE.Group
+		render(): void
+	}): void
+	/** Disable pointer picking (e.g. when orbit controls own the pointer). */
+	noPick?: boolean
+}
+
+export const DIMENSIONS = { W, D, H: 49 }
+
 export interface PedalView {
 	setDown(pedal: Pedal, down: boolean): void
 	/** Pixels per millimetre at pedal height, for sizing the foot. */
@@ -110,6 +128,7 @@ export function mountPedal(
 	host: HTMLElement,
 	canvas: HTMLCanvasElement,
 	hooks: { down(p: Pedal): void; up(p: Pedal): void },
+	debug: DebugOptions = {},
 ): PedalView {
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
 	renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
@@ -209,7 +228,7 @@ export function mountPedal(
 	// Sizing.
 	function resize() {
 		const w = host.clientWidth
-		const h = Math.round(w * 0.66)
+		const h = Math.round(w * (debug.aspect ?? 0.66))
 		renderer.setSize(w, h, false)
 		canvas.style.width = `${w}px`
 		canvas.style.height = `${h}px`
@@ -259,7 +278,7 @@ export function mountPedal(
 
 	const active = new Map<number, Pedal>()
 	canvas.addEventListener("pointerdown", (e) => {
-		if (e.button !== 0) return
+		if (e.button !== 0 || debug.noPick) return
 		const pedal = pick(e)
 		if (!pedal) return
 		e.preventDefault()
@@ -279,6 +298,7 @@ export function mountPedal(
 
 	new ResizeObserver(resize).observe(host)
 	resize()
+	debug.onReady?.({ THREE, scene, camera, renderer, root, render: kick })
 
 	return {
 		setDown(pedal, down) {

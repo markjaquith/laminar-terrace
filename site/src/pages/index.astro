@@ -181,8 +181,12 @@ const description =
 								and it becomes a <em>hold</em>.
 							</p>
 							<div class="tl">
-								<span class="row"><i>tap</i><span class="track"><b class="seg pedal-down" style="--a:10%;--b:22%"></b><b class="seg tick" style="--a:22%;--b:25%"></b></span></span>
-								<span class="row"><i>hold</i><span class="track"><b class="seg pedal-down" style="--a:10%;--b:80%"></b><b class="seg held" style="--a:35%;--b:80%"></b></span></span>
+								<span class="case">tap</span>
+								<span class="row"><i>pedal</i><span class="track"><b class="seg pedal-down" style="--a:10%;--b:16%"></b></span></span>
+								<span class="row"><i>keys</i><span class="track"><b class="seg tick" style="--a:16.5%;--b:19.5%"></b></span></span>
+								<span class="case">hold</span>
+								<span class="row"><i>pedal</i><span class="track"><b class="seg pedal-down" style="--a:10%;--b:80%"></b></span></span>
+								<span class="row"><i>keys</i><span class="track"><b class="delay" style="--a:10%;--b:35%"></b><b class="seg held" style="--a:35%;--b:80%"></b></span></span>
 							</div>
 						</li>
 						<li>
@@ -1062,6 +1066,37 @@ const description =
 		height: 4px;
 		top: 5px;
 		box-shadow: 0 0 6px #3dff9a33;
+	}
+
+	/* Scenario caption inside a timeline (tap vs hold). */
+	.tl .case {
+		display: block;
+		margin: 6px 0 1px 52px;
+		font-size: 10px;
+		line-height: 1.2;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--violet);
+		opacity: 0.8;
+	}
+
+	.tl .case:first-child {
+		margin-top: 0;
+	}
+
+	.tl .case + .row + .row + .case {
+		color: var(--green);
+	}
+
+	/* The wait before a press turns into a hold. */
+	.delay {
+		position: absolute;
+		top: 6px;
+		height: 0;
+		left: var(--a);
+		width: calc(var(--b) - var(--a));
+		border-top: 1px dashed #8b84a6;
+		opacity: 0.6;
 	}
 
 	.seg.tick {

@@ -43,9 +43,11 @@ Findings on this Mac:
 
 ## 2. Emitting keystrokes
 
-- Use `CGEventCreateKeyboardEvent` and `CGEventPost` (via `core-graphics` or
-  `objc2-core-graphics`) with explicit modifier flags. Modifier-only keys such
-  as right Option use `flagsChanged`-style events.
+- We use `CGEventCreateKeyboardEvent` and `CGEventPost` (`objc2-core-graphics`)
+  with a full physical sequence. Each modifier goes down in turn, with cumulative
+  flags. The key goes down next, carrying its implicit flags (F-keys and arrows
+  include `fn` and numpad). Release runs in reverse order. Apps that watch for
+  hotkeys therefore see what a real keyboard would send.
 - This requires the Accessibility permission for the binary, or for the
   terminal while developing.
 - Holds send one key-down and one key-up, with no auto-repeat by default.
@@ -79,7 +81,7 @@ Semantics per pedal:
 | `press` + `hold` | start timer | key(s) down (hold mode) | before threshold: send `press`; after: key(s) up |
 
 Per-app profiles override the base pedals when the frontmost app matches by
-bundle ID. A pedal missing from a profile falls back to the base config.
+bundle ID or app name. A pedal missing from a profile falls back to the base config.
 
 ```toml
 [[profile]]
@@ -109,20 +111,32 @@ HID reader thread ──(PedalEvent{pedal, down/up})──▶ state machine ─�
 
 - Single binary with a small event loop that uses `std::sync::mpsc` and
   `recv_timeout` for thresholds. No async runtime is needed.
-- Per-pedal state machine: `Idle`, `Pending(deadline)`, `Holding`, and
-  `Pressed`.
+- Per-pedal state machine (`engine.rs`, pure with injected time): `Idle`,
+  `Down`, `Pending(deadline)`, and `Holding`.
+- Frontmost app: `NSWorkspace.frontmostApplication` only updates when the main
+  run loop runs. We spin the main run loop once without blocking (about 0.3 ms)
+  before reading it, and only when profiles exist.
 - On shutdown (SIGINT/SIGTERM) or device loss, release all held keys.
 - Run at login through a launchd LaunchAgent plist (`laminar-terrace install`).
-- Target: under 5 MB RSS and roughly zero idle CPU, since we block on HID reads.
+- Measured: about 3.3 MB physical footprint and roughly zero idle CPU in
+  release builds.
 
 ## 5. Milestones
 
 1. ✅ Probe: confirm the report format.
-2. Pedal reader with edge detection and auto-reconnect (unplug and sleep/wake).
-3. Config parsing (`serde` + `toml`) and key-combo parser.
-4. Key emitter and the press/hold/tap-hold state machine (default threshold
-   250 ms, overridable per pedal; holds do not auto-repeat).
-5. Per-app profiles (frontmost bundle ID via `NSWorkspace`).
-6. Config hot-reload.
-7. `install`/`uninstall` LaunchAgent subcommands and logging. Disable the
-   Stream Deck app's launch at login.
+2. ✅ Pedal reader with edge detection and auto-reconnect.
+3. ✅ Config parsing (`serde` + `toml`) and key-combo parser.
+4. ✅ Key emitter and the press/hold/tap-hold state machine.
+5. ✅ Per-app profiles.
+6. ✅ Config hot-reload.
+7. ✅ `install`/`uninstall` LaunchAgent subcommands and logging.
+8. ✅ `debug` TUI (dry run by default; `--send` or `s` to go live).
+9. Switch over: install the binary, grant Accessibility, and disable the Stream
+   Deck app at login.
+10. Verify sleep/wake and unplug/replug against real hardware.
+
+## Ideas for later
+
+- More action types: shell command, open URL, or a key sequence.
+- Configurable auto-repeat for holds.
+- Double-tap bindings.

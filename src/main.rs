@@ -4,6 +4,7 @@ mod emit;
 mod engine;
 mod frontmost;
 mod keys;
+mod launchd;
 mod pedal;
 mod probe;
 mod runtime;
@@ -39,16 +40,26 @@ enum Command {
     Check,
     /// Print raw HID reports from the pedal
     Probe,
+    /// Start at login (and now) via a launchd agent
+    Install,
+    /// Stop and remove the launchd agent
+    Uninstall,
 }
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    let command = cli.command.unwrap_or(Command::Run);
+    if let Command::Install = command {
+        return launchd::install(cli.config.as_deref());
+    }
     let config_path = cli.config.unwrap_or_else(config::default_path);
-    match cli.command.unwrap_or(Command::Run) {
+    match command {
         Command::Run => daemon::run(config_path),
         Command::Debug { send } => tui::run(config_path, send),
         Command::Check => check(&config_path),
         Command::Probe => probe::run(),
+        Command::Install => unreachable!(),
+        Command::Uninstall => launchd::uninstall(),
     }
 }
 

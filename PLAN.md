@@ -1,0 +1,128 @@
+# Laminar Terrace — plan
+
+A headless, tiny replacement for the Elgato Stream Deck app, for the sole job of
+turning Stream Deck Pedal presses into keyboard events on macOS.
+
+## 1. Talking to the pedal
+
+Findings on this Mac:
+
+| Property          | Value                                |
+| ----------------- | ------------------------------------ |
+| Product           | `Stream Deck Pedal`                  |
+| Vendor ID         | `0x0fd9` (Elgato)                    |
+| Product ID        | `0x0086`                             |
+| Interface         | HID, usage page `0x0C`, usage `0x01` |
+| Input report size | 8 bytes                              |
+
+- The pedal is a plain HID device, so no driver is needed. We read it with
+  `hidapi` (IOHIDManager underneath).
+- The Stream Deck app opens the device **exclusively**. While it runs, we get
+  `exclusive access and device already open`. Quit it to test, and uninstall
+  it or disable it at login when we switch over.
+- **Verified** report layout, a single interface with 8-byte input reports:
+  `[0x01, 0x00, 0x03, 0x00, left, center, right, 0x00]`. Each pedal byte is `1`
+  when pressed and `0` when released. Reports are sent **only on state change**;
+  holding a pedal sends nothing more until release. We diff each report against
+  the previous one to get down and up edges. Byte 2 (`0x03`) is the key count.
+  Captured sample (left, center, right, then center held for a few seconds):
+  ```
+  01 00 03 00 01 00 00 00   left down
+  01 00 03 00 00 00 00 00   left up
+  01 00 03 00 00 01 00 00   center down
+  01 00 03 00 00 00 00 00   center up
+  01 00 03 00 00 00 01 00   right down
+  01 00 03 00 00 00 00 00   right up
+  01 00 03 00 00 01 00 00   center down (held)
+  01 00 03 00 00 00 00 00   center up
+  ```
+- Reading did not need the Input Monitoring permission when run from the
+  terminal. Re-check this once the binary runs under launchd.
+- Hot-plug: on a read error or disconnect, close the device and retry opening
+  it with backoff. Release any held synthetic keys first so nothing stays stuck.
+
+## 2. Emitting keystrokes
+
+- Use `CGEventCreateKeyboardEvent` and `CGEventPost` (via `core-graphics` or
+  `objc2-core-graphics`) with explicit modifier flags. Modifier-only keys such
+  as right Option use `flagsChanged`-style events.
+- This requires the Accessibility permission for the binary, or for the
+  terminal while developing.
+- Holds send one key-down and one key-up, with no auto-repeat by default.
+
+## 3. Configuration
+
+Location: `~/.config/laminar-terrace/config.toml`
+
+```toml
+# Optional global default
+hold_threshold_ms = 250
+
+[pedal.left]
+press = "cmd+shift+4" # fires once, on pedal down
+
+[pedal.center]
+hold = "shift+alt+d" # key down while pedal held (PTT dictation)
+
+[pedal.right]
+press = "cmd+z" # tap: fires on release if released before threshold
+hold = "f13" # held: starts once threshold passes, ends on release
+hold_threshold_ms = 300 # per-pedal override
+```
+
+Semantics per pedal:
+
+| Config           | Pedal down  | Threshold elapses       | Pedal up                                         |
+| ---------------- | ----------- | ----------------------- | ------------------------------------------------ |
+| `press` only     | send combo  | —                       | —                                                |
+| `hold` only      | key(s) down | —                       | key(s) up                                        |
+| `press` + `hold` | start timer | key(s) down (hold mode) | before threshold: send `press`; after: key(s) up |
+
+Per-app profiles override the base pedals when the frontmost app matches by
+bundle ID. A pedal missing from a profile falls back to the base config.
+
+```toml
+[[profile]]
+apps = ["com.tinyspeck.slackmacgap"]
+[profile.pedal.left]
+press = "cmd+k"
+```
+
+The frontmost app is resolved at **pedal-down** time, and the resolved action
+stays fixed until that pedal is released. This prevents a stuck key if focus
+changes mid-hold.
+
+The config is hot-reloaded on file change (via `notify`, debounced). An invalid
+config logs an error and keeps the last good config. A reload never interrupts
+an in-flight hold.
+
+Actions are modeled as an enum (`Action::Keyboard { keys }`, with room for more
+later), so `press` and `hold` can later accept non-keyboard actions such as
+running a shell command or opening a URL.
+
+## 4. Architecture
+
+```
+HID reader thread ──(PedalEvent{pedal, down/up})──▶ state machine ──▶ key emitter
+                                 timer (threshold) ─┘
+```
+
+- Single binary with a small event loop that uses `std::sync::mpsc` and
+  `recv_timeout` for thresholds. No async runtime is needed.
+- Per-pedal state machine: `Idle`, `Pending(deadline)`, `Holding`, and
+  `Pressed`.
+- On shutdown (SIGINT/SIGTERM) or device loss, release all held keys.
+- Run at login through a launchd LaunchAgent plist (`laminar-terrace install`).
+- Target: under 5 MB RSS and roughly zero idle CPU, since we block on HID reads.
+
+## 5. Milestones
+
+1. ✅ Probe: confirm the report format.
+2. Pedal reader with edge detection and auto-reconnect (unplug and sleep/wake).
+3. Config parsing (`serde` + `toml`) and key-combo parser.
+4. Key emitter and the press/hold/tap-hold state machine (default threshold
+   250 ms, overridable per pedal; holds do not auto-repeat).
+5. Per-app profiles (frontmost bundle ID via `NSWorkspace`).
+6. Config hot-reload.
+7. `install`/`uninstall` LaunchAgent subcommands and logging. Disable the
+   Stream Deck app's launch at login.

@@ -1,0 +1,51 @@
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+
+local formatters = new Mapping<String, Step> {
+	["rust-format"] {
+		glob = List("*.rs", "Cargo.toml")
+		check = "cargo fmt --all -- --check"
+		fix = "cargo fmt --all"
+	}
+	["web-format"] {
+		glob = List("*.json", "*.yml", "*.md")
+		check = "oxfmt --check {{files}}"
+		fix = "oxfmt --write {{files}}"
+	}
+}
+
+local checks = (formatters) {
+	["rust-lint"] {
+		glob = List("*.rs", "Cargo.toml", "Cargo.lock")
+		check = "cargo clippy --all-targets --locked -- -D warnings"
+	}
+	["hook-config"] {
+		glob = "hk.pkl"
+		check = "hk validate"
+	}
+}
+
+hooks {
+	["pre-commit"] {
+		fix = true
+		stash = "patch-file"
+		steps = formatters
+	}
+	["pre-push"] {
+		steps {
+			["lint"] {
+				// The repository is small; check everything, including first pushes.
+				check = "hk check --all"
+			}
+			["test"] {
+				check = "cargo test --all-targets --locked"
+			}
+		}
+	}
+	["fix"] {
+		fix = true
+		steps = formatters
+	}
+	["check"] {
+		steps = checks
+	}
+}

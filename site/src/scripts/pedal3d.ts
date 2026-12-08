@@ -23,13 +23,13 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 /** World Z for a profile coordinate (0 = back, D = front). */
 const zw = (zf: number) => zf - D / 2
 
-// Plan view (from the top-down photo): side pedals are ~59 mm wide at the
-// front and taper to ~44 mm at the back; the center widens toward the back.
+// Plan view (from the top-down photo): side pedals are ~61 mm wide at the
+// front and taper to ~47 mm at the back; the center widens toward the back.
 const cornerInset = (zf: number) => {
 	const c = D - CORNER_R
 	return zf > c ? CORNER_R - Math.sqrt(Math.max(0, CORNER_R ** 2 - (zf - c) ** 2)) : 0
 }
-const sideInner = (zf: number) => -W / 2 + lerp(44, 59, zf / D)
+const sideInner = (zf: number) => -W / 2 + lerp(47, 61, zf / D)
 const edges = {
 	left: (zf: number): [number, number] => [-W / 2 + cornerInset(zf), sideInner(zf)],
 	center: (zf: number): [number, number] => [sideInner(zf) + GAP, -sideInner(zf) - GAP],
@@ -46,63 +46,87 @@ function topY(zf: number, lift: number) {
 	return y + lift
 }
 
-/** A closed side-profile shape from `start` to `end`, finely sampled. */
-function profile(start: number, end: number, lift: number, bottom = PAD_Y): THREE.Shape {
-	const s = new THREE.Shape()
-	s.moveTo(start, bottom)
-	for (let zf = start; zf < end; zf += 1.5) s.lineTo(zf, topY(zf, lift))
-	s.lineTo(end, topY(end, lift))
-	s.lineTo(end, bottom)
-	s.closePath()
-	return s
-}
+/** Edge bevel: size across, size down, and segments (1 = flat, more = rounded). */
+type Chamfer = [horizontal: number, vertical: number, segments?: number]
 
 /**
- * Extrudes a profile across X, then warps each vertex so the slab follows
- * the plan-view edges at its depth.
+ * Sweeps a chamfered cross-section along the depth of a pedal. At each
+ * profile position the section spans the plan edges, rises to the profile
+ * height, and bevels its two top edges.
  */
-function slab(
-	shape: THREE.Shape,
+function loft(
 	edge: (zf: number) => [number, number],
-	opts: { bevel?: number; chamfer?: { side: 0 | 1; mm: number } } = {},
+	o: {
+		start: number
+		end: number
+		lift?: number
+		bottom?: number
+		left?: Chamfer
+		right?: Chamfer
+	},
 ) {
-	const bevel = opts.bevel ?? 1.4
-	const nominal = 100
-	const g = new THREE.ExtrudeGeometry(shape, {
-		depth: nominal - 2 * bevel,
-		bevelEnabled: true,
-		bevelThickness: bevel,
-		bevelSize: bevel,
-		bevelSegments: 3,
-		curveSegments: 4,
-	})
-	const pos = g.attributes.position
-	for (let i = 0; i < pos.count; i++) {
-		const zf = pos.getX(i)
-		const y = pos.getY(i)
-		let u = (pos.getZ(i) + bevel) / nominal
+	const bottom = o.bottom ?? PAD_Y
+	const left = o.left ?? [1.5, 1.5]
+	const right = o.right ?? [1.5, 1.5]
+	const zs: number[] = []
+	for (let zf = o.start; zf < o.end; zf += 1.5) zs.push(zf)
+	zs.push(o.end)
+
+	// Cross-section, counter-clockwise seen from the front: bottom-left,
+	// bottom-right, up the right wall, over the right bevel, across the top,
+	// down the left bevel.
+	const ring = (zf: number): THREE.Vector3[] => {
 		const [a, b] = edge(zf)
-		const width = b - a
-		if (opts.chamfer) {
-			// Lean the outer wall in toward the top.
-			const lean = (opts.chamfer.mm / width) * Math.max(0, (y - BODY_Y - 4) / (H - BODY_Y - 4))
-			const fromOuter = opts.chamfer.side === 0 ? u : 1 - u
-			const k = Math.max(0, 1 - fromOuter * 6)
-			u += (opts.chamfer.side === 0 ? 1 : -1) * k * lean
+		const top = Math.max(bottom + 3, topY(zf, o.lift ?? 0))
+		const room = (top - bottom) * 0.6
+		const z = zw(zf)
+		const pts = [new THREE.Vector3(a, bottom, z), new THREE.Vector3(b, bottom, z)]
+		const [rh, rv, rn = 1] = right
+		for (let i = 0; i <= rn; i++) {
+			const t = (i / rn) * (Math.PI / 2)
+			pts.push(new THREE.Vector3(b - rh * (1 - Math.cos(t)), top - Math.min(rv, room) * (1 - Math.sin(t)), z))
 		}
-		pos.setXYZ(i, lerp(a, b, u), y, zw(zf))
+		const [lh, lv, ln = 1] = left
+		for (let i = 0; i <= ln; i++) {
+			const t = (i / ln) * (Math.PI / 2)
+			pts.push(new THREE.Vector3(a + lh * (1 - Math.sin(t)), top - Math.min(lv, room) * (1 - Math.cos(t)), z))
+		}
+		return pts
 	}
-	// Mapping profile z to world Z mirrors the mesh; restore outward winding.
-	for (let i = 0; i < pos.count; i += 3) {
-		for (const attr of Object.values(g.attributes)) {
-			const n = attr.itemSize
-			for (let k = 0; k < n; k++) {
-				const t = attr.array[(i + 1) * n + k]
-				attr.array[(i + 1) * n + k] = attr.array[(i + 2) * n + k]
-				attr.array[(i + 2) * n + k] = t
-			}
+	const rings = zs.map(ring)
+	const n = rings[0].length
+	const pos: number[] = []
+	const idx: number[] = []
+	// Each side of the section is its own strip, so creases stay sharp while
+	// each face shades smoothly along the depth.
+	for (let k = 0; k < n; k++) {
+		const base = pos.length / 3
+		for (const r of rings) {
+			const p = r[k]
+			const q = r[(k + 1) % n]
+			pos.push(p.x, p.y, p.z, q.x, q.y, q.z)
+		}
+		for (let i = 0; i < rings.length - 1; i++) {
+			const p0 = base + i * 2
+			const q0 = p0 + 1
+			const p1 = p0 + 2
+			const q1 = p0 + 3
+			idx.push(p0, q0, q1, p0, q1, p1)
 		}
 	}
+	// End caps (convex, so a fan works).
+	for (const [r, flip] of [
+		[rings[rings.length - 1], false],
+		[rings[0], true],
+	] as const) {
+		const base = pos.length / 3
+		for (const p of r) pos.push(p.x, p.y, p.z)
+		for (let k = 1; k < n - 1; k++)
+			flip ? idx.push(base, base + k + 1, base + k) : idx.push(base, base + k, base + k + 1)
+	}
+	const g = new THREE.BufferGeometry()
+	g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3))
+	g.setIndex(idx)
 	g.computeVertexNormals()
 	return g
 }
@@ -220,8 +244,13 @@ export function mountPedal(
 	root.add(plate(-5, PAD_Y - BODY_Y, BODY_Y, rubber))
 
 	// Fixed bar across the front of the center pedal, with the USB tab.
-	root.add(new THREE.Mesh(slab(profile(BAR_FROM, D - 2, 0.4, BODY_Y), edges.center), shell))
-	const tab = new THREE.Mesh(new THREE.BoxGeometry(40, 9, 4), shell)
+	root.add(
+		new THREE.Mesh(
+			loft(edges.center, { start: BAR_FROM, end: D - 2, lift: 0.4, bottom: BODY_Y, left: [2, 2], right: [2, 2] }),
+			shell,
+		),
+	)
+	const tab = new THREE.Mesh(new THREE.BoxGeometry(38, 9, 4), shell)
 	tab.position.set(0, 15, zw(D - 1))
 	root.add(tab)
 
@@ -249,9 +278,12 @@ export function mountPedal(
 		pads.set(pedal, { hinge, mat, target: 0, t: 0 })
 	}
 
-	addPad("left", slab(profile(0, D - 2, 2.5), edges.left, { chamfer: { side: 0, mm: 5 } }))
-	addPad("right", slab(profile(0, D - 2, 2.5), edges.right, { chamfer: { side: 1, mm: 5 } }))
-	addPad("center", slab(profile(0, BAR_FROM - 1.5, 0), edges.center))
+	// Side pedals: a wide bevel on the outer edge, a crisper one on the inner.
+	const outer: Chamfer = [10, 11, 5]
+	const inner: Chamfer = [6, 5]
+	addPad("left", loft(edges.left, { start: 0, end: D - 2, lift: 2.5, left: outer, right: inner }))
+	addPad("right", loft(edges.right, { start: 0, end: D - 2, lift: 2.5, left: inner, right: outer }))
+	addPad("center", loft(edges.center, { start: 0, end: BAR_FROM - 1.5, left: [2, 2], right: [2, 2] }))
 
 	// A green light that blooms under whatever is pressed.
 	const pressLight = new THREE.PointLight(0x3dff9a, 0, 170, 0)

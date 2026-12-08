@@ -122,7 +122,7 @@ export function mountPedal(
 	scene.environmentIntensity = 0.22
 
 	const camera = new THREE.PerspectiveCamera(26, 1, 10, 3000)
-	camera.position.set(120, 290, 370)
+	camera.position.set(0, 290, 380)
 	camera.lookAt(0, 16, 6)
 
 	// Lighting: soft key from the front, neon rims from behind.
@@ -206,11 +206,7 @@ export function mountPedal(
 	pressLight.position.set(0, 80, 20)
 	scene.add(pressLight)
 
-	// Sizing and parallax.
-	let tiltX = 0
-	let tiltY = 0
-	let tiltTX = 0
-	let tiltTY = 0
+	// Sizing.
 	function resize() {
 		const w = host.clientWidth
 		const h = Math.round(w * 0.66)
@@ -238,7 +234,7 @@ export function mountPedal(
 				s.t += d * 0.35
 				moving = true
 			} else s.t = s.target
-			s.hinge.rotation.x = s.t * PRESS_ANGLE
+			s.hinge.rotation.x = -s.t * PRESS_ANGLE
 			s.mat.emissiveIntensity = s.t * 0.09
 			if (s.t > lit) {
 				lit = s.t
@@ -247,15 +243,6 @@ export function mountPedal(
 		}
 		pressLight.intensity = lit * 1.2
 		pressLight.position.x = litX
-		const dx = tiltTX - tiltX
-		const dy = tiltTY - tiltY
-		if (Math.abs(dx) + Math.abs(dy) > 0.0001) {
-			tiltX += dx * 0.12
-			tiltY += dy * 0.12
-			moving = true
-		}
-		root.rotation.y = tiltX
-		root.rotation.x = tiltY
 		renderer.render(scene, camera)
 		if (moving) kick()
 	}
@@ -288,18 +275,6 @@ export function mountPedal(
 	}
 	addEventListener("pointerup", release)
 	addEventListener("pointercancel", release)
-	canvas.addEventListener("pointermove", (e) => {
-		const r = canvas.getBoundingClientRect()
-		tiltTX = ((e.clientX - r.left) / r.width - 0.5) * 0.12
-		tiltTY = ((e.clientY - r.top) / r.height - 0.5) * 0.06
-		canvas.dataset.over = pick(e) ? "pedal" : ""
-		kick()
-	})
-	canvas.addEventListener("pointerleave", () => {
-		tiltTX = 0
-		tiltTY = 0
-		kick()
-	})
 	canvas.addEventListener("contextmenu", (e) => e.preventDefault())
 
 	new ResizeObserver(resize).observe(host)

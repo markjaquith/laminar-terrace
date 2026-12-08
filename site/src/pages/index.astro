@@ -323,9 +323,9 @@ const description =
 			const foot = $("foot")
 			const view = mountPedal(host, canvas, { down, up })
 
-			// The foot: about 26 cm long, anchored at the ball of the foot.
+			// The foot, anchored at the ball of the foot.
 			function placeFoot(e: PointerEvent) {
-				const w = 105 * view.pxPerMm()
+				const w = 52 * view.pxPerMm()
 				foot.style.setProperty("--foot-w", `${w}px`)
 				foot.style.setProperty("--fx", `${e.clientX - w * 0.5}px`)
 				foot.style.setProperty("--fy", `${e.clientY - w * 2.5 * 0.32}px`)

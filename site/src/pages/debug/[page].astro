@@ -10,7 +10,7 @@ const refs = [
 	{ file: "front-low.png", view: "front-low", label: "Front, eye level" },
 	{ file: "side.png", view: "side", label: "Side (front on right)" },
 	{ file: "top-angle.png", view: "top-angle", label: "Top, angled" },
-	{ file: "back-corner.png", view: "front-corner", label: "Front corner (bar + USB)" },
+	{ file: "back-corner.png", view: "back-corner", label: "Tall-end corner (USB)" },
 	{ file: "top.png", view: "top", label: "Top down (front at top)" },
 ]
 ---
@@ -32,11 +32,12 @@ const refs = [
 					<button data-view="side">side</button>
 					<button data-view="top">top</button>
 					<button data-view="top-angle">top angled</button>
-					<button data-view="front-corner">front corner</button>
+					<button data-view="back-corner">tall-end corner</button>
 					<button data-view="low-end">low end</button>
 				</div>
 				<div class="bar">
 					<strong>Show</strong>
+					<label><input type="checkbox" id="studio" checked /> studio (match photos)</label>
 					<label><input type="checkbox" id="neutral" checked /> neutral light</label>
 					<label><input type="checkbox" id="wire" /> wireframe</label>
 					<label><input type="checkbox" id="helpers" checked /> grid + axes</label>
@@ -135,27 +136,49 @@ const refs = [
 							render()
 						}
 
-						const views: Record<string, [number, number, number]> = {
-							// The model is turned 180° in the scene, so these mirror X and Z.
-							"front-high": [0, 170, -520],
-							"front-low": [0, 45, -560],
-							side: [560, 30, 0],
-							top: [0, 620, 0.01],
-							"top-angle": [330, 400, 260],
-							"front-corner": [-300, 300, -420],
-							"low-end": [230, 150, 430],
+						// Cameras matched to each reference photo (position, lens, aim).
+						type View = { pos: [number, number, number]; fov: number; target?: [number, number, number]; up?: [number, number, number] }
+						const views: Record<string, View> = {
+							"front-high": { pos: [0, 420, 400], fov: 28, target: [0, 16, -5] },
+							"front-low": { pos: [0, 30, 650], fov: 22, target: [0, 24, 0] },
+							side: { pos: [4000, 26, 0], fov: 4 },
+							top: { pos: [0, 4000, 0], fov: 4, up: [0, 0, -1] },
+							"top-angle": { pos: [509, 480, 318], fov: 24, target: [0, 16, 0] },
+							"back-corner": { pos: [-339, 450, -543], fov: 24, target: [0, 14, 0] },
+							"low-end": { pos: [230, 150, 430], fov: 26 },
 						}
+						camera.far = 20000
 						setView = (name) => {
 							const v = views[name]
 							if (!v) return
-							camera.position.set(...v)
-							controls.target.set(0, 20, 0)
+							camera.fov = v.fov
+							camera.up.set(...(v.up ?? [0, 1, 0]))
+							camera.position.set(...v.pos)
+							controls.target.set(...(v.target ?? [0, 22, 0]))
+							camera.updateProjectionMatrix()
 							controls.update()
 							document
 								.querySelectorAll("[data-view]")
 								.forEach((el) => el.classList.toggle("on", (el as HTMLElement).dataset.view === name))
 						}
+
+						// Studio: plain white backdrop and neutral light, like the photos.
+						const bg = scene.background
+						const env = scene.environmentIntensity
+						toggles.studio = (on) => {
+							scene.background = on ? new THREE.Color(0xffffff) : bg
+							scene.environmentIntensity = on ? 0.55 : env
+							scene.traverse((o) => {
+								if ((o as THREE.PointLight).isPointLight) o.visible = !on
+							})
+							grid.visible = !on && (document.getElementById("helpers") as HTMLInputElement).checked
+							axes.visible = grid.visible
+							box.visible = !on && (document.getElementById("bounds") as HTMLInputElement).checked
+							render()
+						}
 						setView("front-high")
+						// For scripted comparisons against the reference photos.
+						;(window as any).__pedal = { THREE, scene, camera, renderer, root, render, controls }
 					},
 				},
 			)
@@ -199,9 +222,10 @@ const refs = [
 			document.querySelectorAll<HTMLElement>("[data-view]").forEach((el) =>
 				el.addEventListener("click", () => setView(el.dataset.view!)),
 			)
-			for (const id of ["neutral", "wire", "helpers", "bounds"]) {
+			for (const id of ["studio", "neutral", "wire", "helpers", "bounds"]) {
 				const box = document.getElementById(id) as HTMLInputElement
 				box.addEventListener("change", () => toggles[id]?.(box.checked))
+				if (id === "studio") toggles.studio?.(box.checked)
 			}
 			const pressed = new Set<Pedal>()
 			document.querySelectorAll<HTMLElement>("[data-press]").forEach((el) =>

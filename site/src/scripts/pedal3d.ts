@@ -10,142 +10,255 @@ export type Pedal = "left" | "center" | "right"
 const W = 244
 const D = 175
 const H = 49
-const GAP = 2
-const BODY_Y = 9 // top of the base plate
-const PAD_Y = 15 // underside of the pedals, above a fixed inner body
-// Profile coordinate `zf` runs from the back nose (0) to the front (D).
-const CORNER_R = 25 // plan-view radius of the two front outer corners
-const BAR_FROM = 157 // fixed bar across the front of the center pedal
-const HINGE_ZF = 8 // pedals pivot at the low rounded end; the bar end drops
-const PRESS_ANGLE = THREE.MathUtils.degToRad(2)
+
+// Vertical stack, from the side photo: rubber feet 0–5, a thin flange 5–7.5
+// that sticks out past the body, a recessed band 7.5–12, then the pedals.
+const FLANGE_Y = 5
+const FLANGE_H = 2.5
+const BODY_Y = 12
+// Body footprint (inside the flange). `zf` runs from the low end (0) to the
+// tall end (D).
+const BW = 240
+const BZ0 = 1.5
+const BZ1 = 173.5
+const GAP = 2.5
+const BAR_FROM = 157 // fixed bar across the tall end of the center pedal
+const HINGE_ZF = 8 // pedals pivot at the low end; the tall end drops
+const PRESS_ANGLE = THREE.MathUtils.degToRad(1.6)
+const SIDE_LIFT = 4 // side pedals stand a little proud of the center
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
-/** World Z for a profile coordinate (0 = back, D = front). */
+/** World Z for a profile coordinate (0 = low end, D = tall end). */
 const zw = (zf: number) => zf - D / 2
 
-// Plan view (from the top-down photo): side pedals are ~61 mm wide at the
-// front and taper to ~47 mm at the back; the center widens toward the back.
-const cornerInset = (zf: number) => {
-	const c = D - CORNER_R
-	return zf > c ? CORNER_R - Math.sqrt(Math.max(0, CORNER_R ** 2 - (zf - c) ** 2)) : 0
-}
-const sideInner = (zf: number) => -W / 2 + lerp(47, 61, zf / D)
-const edges = {
-	left: (zf: number): [number, number] => [-W / 2 + cornerInset(zf), sideInner(zf)],
-	center: (zf: number): [number, number] => [sideInner(zf) + GAP, -sideInner(zf) - GAP],
-	right: (zf: number): [number, number] => [-sideInner(zf), W / 2 - cornerInset(zf)],
-}
-
-// Side profile key points at the tall end: the top ramp ends at RAMP_END,
-// a narrow chamfer runs to CHAMFER_END, then the steep end face drops.
-const RAMP_END = 149
-const CHAMFER_END = 154
-/** Profile positions where the surface should crease rather than blend. */
-const CREASES = [RAMP_END, CHAMFER_END]
-
-/** Side profile height, from the low rounded end (0) to the tall end (D). */
-function topY(zf: number, lift: number) {
-	let y: number
-	// The rounded end curves all the way down to the pedal's underside, so
-	// the edge chamfers wrap over it and run down the end face.
-	if (zf < 14) {
-		const k = Math.sqrt(Math.max(0, 1 - ((14 - zf) / 14) ** 2))
-		return PAD_Y + (31 + lift - PAD_Y) * k
-	} else if (zf < RAMP_END) y = lerp(31, 48.6, (zf - 14) / (RAMP_END - 14))
-	else if (zf < CHAMFER_END) y = lerp(48.6, 45.6, (zf - RAMP_END) / (CHAMFER_END - RAMP_END))
-	else y = lerp(45.6, 14, (zf - CHAMFER_END) / (D - 2 - CHAMFER_END))
-	return y + lift
-}
-
-/** Edge bevel: size across, size down, and segments (1 = flat, more = rounded). */
-type Chamfer = [horizontal: number, vertical: number, segments?: number]
+/** Inner (gap-side) bottom edge of the left side pedal; ~61 mm wide at the
+ * tall end, ~47 mm at the low end (top-down photo). */
+const sideInner = (zf: number) => -BW / 2 + lerp(46, 60, (zf - BZ0) / (BZ1 - BZ0))
+/** The top panels are one planar ramp (side photo): low end to tall end. */
+const ramp = (zf: number) => lerp(27, 45, (zf - 11) / (155.5 - 11))
 
 /**
- * Sweeps a chamfered cross-section along the depth of a pedal. At each
- * profile position the section spans the plan edges, rises to the profile
- * height, and bevels its two top edges.
+ * How a wall drops from the top panel's edge to the bottom outline: `run` is
+ * how far out it flares in plan. Straight walls are planar slopes; round
+ * walls curl over (horizontal tangent at the top) and finish with a vertical
+ * `foot`.
  */
-function loft(
-	edge: (zf: number) => [number, number],
-	o: {
-		start: number
-		end: number
-		lift?: number
-		bottom?: number
-		left?: Chamfer
-		right?: Chamfer
-	},
-) {
-	const bottom = o.bottom ?? PAD_Y
-	const left = o.left ?? [1.5, 1.5]
-	const right = o.right ?? [1.5, 1.5]
-	// Sample along the depth, splitting into separate runs at creases so
-	// normals don't blend across them.
-	const cuts = [o.start, ...CREASES.filter((c) => c > o.start && c < o.end), o.end]
-	const runs: number[][] = []
-	for (let c = 0; c < cuts.length - 1; c++) {
-		const run: number[] = []
-		for (let zf = cuts[c]; zf < cuts[c + 1]; zf += zf < 14 ? Math.max(0.15, zf * 0.35) : 1.5) run.push(zf)
-		run.push(cuts[c + 1])
-		runs.push(run)
-	}
+type Wall = {
+	run: number
+	/** Curls over from horizontal (nose), finishing with a vertical `foot`. */
+	round?: boolean
+	foot?: number
+	/** Radius (mm) of a rounded crest easing from the top into a straight slope. */
+	crest?: number
+	/** A 45° chamfer of `run` mm off the top edge, then straight down. */
+	bevel?: boolean
+}
 
-	// Cross-section, counter-clockwise seen from the front: bottom-left,
-	// bottom-right, up the right wall, over the right bevel, across the top,
-	// down the left bevel.
-	const ring = (zf: number): THREE.Vector3[] => {
-		const [a, b] = edge(zf)
-		// At the tall end the profile drops below the underside; keep a lip.
-		const top = zf > D / 2 ? Math.max(bottom + 3, topY(zf, o.lift ?? 0)) : topY(zf, o.lift ?? 0)
-		const room = (top - bottom) * 0.6
-		const z = zw(zf)
-		const pts = [new THREE.Vector3(a, bottom, z), new THREE.Vector3(b, bottom, z)]
-		const [rh, rv, rn = 1] = right
-		for (let i = 0; i <= rn; i++) {
-			const t = (i / rn) * (Math.PI / 2)
-			pts.push(new THREE.Vector3(b - rh * (1 - Math.cos(t)), top - Math.min(rv, room) * (1 - Math.sin(t)), z))
+interface Part {
+	/** Bottom outline edges in X (x0 < x1) as functions of depth. */
+	x0: (zf: number) => number
+	x1: (zf: number) => number
+	z0: number
+	z1: number
+	walls: { x0: Wall; x1: Wall; z0: Wall; z1: Wall }
+	/** Bottom-outline corner radii, keyed by the two edges they join. */
+	radii: { x0z0: number; x1z0: number; x1z1: number; x0z1: number }
+	height: (zf: number) => number
+	bottom?: number
+}
+
+const PROFILE_N = 12
+
+/** Normalised (horizontal, drop) samples for a wall profile. */
+function wallProfile(w: Wall, drop: number): [number, number][] {
+	const pts: [number, number][] = []
+	const n = PROFILE_N
+	if (w.round) {
+		const curl = Math.max(0, drop - (w.foot ?? 0)) / drop
+		for (let i = 0; i < n - 1; i++) {
+			const a = (i / (n - 2)) * (Math.PI / 2)
+			pts.push([Math.sin(a), (1 - Math.cos(a)) * curl])
 		}
-		const [lh, lv, ln = 1] = left
-		for (let i = 0; i <= ln; i++) {
-			const t = (i / ln) * (Math.PI / 2)
-			pts.push(new THREE.Vector3(a + lh * (1 - Math.sin(t)), top - Math.min(lv, room) * (1 - Math.cos(t)), z))
+		pts.push([1, 1])
+		return pts
+	}
+	if (w.bevel) {
+		const k = Math.min(1, w.run / drop)
+		const half = Math.floor(n / 2)
+		for (let i = 0; i < half; i++) pts.push([i / (half - 1), (i / (half - 1)) * k])
+		for (let i = 1; i <= n - half; i++) pts.push([1, lerp(k, 1, i / (n - half))])
+		return pts
+	}
+	if (w.crest) {
+		// Arc from horizontal down to the slope angle, then straight.
+		const phi = Math.atan2(drop, w.run)
+		const r = w.crest
+		const arcN = Math.floor(n / 2)
+		for (let i = 0; i < arcN; i++) {
+			const a = (i / arcN) * phi
+			pts.push([(r * Math.sin(a)) / w.run, (r * (1 - Math.cos(a))) / drop])
+		}
+		const [h0, d0] = [r * Math.sin(phi), r * (1 - Math.cos(phi))]
+		const rest = n - arcN
+		for (let i = 0; i < rest; i++) {
+			const t = i / (rest - 1)
+			pts.push([lerp(h0, w.run, t) / w.run, lerp(d0, drop, t) / drop])
 		}
 		return pts
 	}
-	const pos: number[] = []
-	const idx: number[] = []
-	const all = runs.map((run) => run.map(ring))
-	const rings = all.flat()
-	const n = rings[0].length
-	// Each side of the section, in each run, is its own strip: creases stay
-	// sharp while each face shades smoothly along the depth.
-	for (const runRings of all) {
-		for (let k = 0; k < n; k++) {
-			const base = pos.length / 3
-			for (const r of runRings) {
-				const p = r[k]
-				const q = r[(k + 1) % n]
-				pos.push(p.x, p.y, p.z, q.x, q.y, q.z)
-			}
-			for (let i = 0; i < runRings.length - 1; i++) {
-				const p0 = base + i * 2
-				const q0 = p0 + 1
-				const p1 = p0 + 2
-				const q1 = p0 + 3
-				idx.push(p0, q0, q1, p0, q1, p1)
-			}
+	for (let i = 0; i < n; i++) pts.push([i / (n - 1), i / (n - 1)])
+	return pts
+}
+
+type Pt = [number, number]
+type Sample = { bot: Pt; top: Pt; nx: number; nz: number; a: Wall; b: Wall; t: number }
+
+/**
+ * Walk the bottom outline and the (separately rounded) top-panel outline in
+ * step, so each bottom point pairs with the top point its wall rises to.
+ */
+function outline(p: Part): Sample[] {
+	const corners: Pt[] = [
+		[p.x0(p.z0), p.z0],
+		[p.x1(p.z0), p.z0],
+		[p.x1(p.z1), p.z1],
+		[p.x0(p.z1), p.z1],
+	]
+	const walls = [p.walls.z0, p.walls.x1, p.walls.z1, p.walls.x0]
+	const rb = [p.radii.x1z0, p.radii.x1z1, p.radii.x0z1, p.radii.x0z0] // corner at end of edge i
+	const normal = (i: number): Pt => {
+		const a = corners[i]
+		const b = corners[(i + 1) % 4]
+		const l = Math.hypot(b[0] - a[0], b[1] - a[1])
+		return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]
+	}
+	const ns = [0, 1, 2, 3].map(normal)
+	// Corner points of the top outline: inward by each edge's run.
+	const topCorner = (i: number): Pt => {
+		const P = corners[(i + 1) % 4]
+		const na = ns[i]
+		const nb = ns[(i + 1) % 4]
+		const ra = walls[i].run
+		const rbn = walls[(i + 1) % 4].run
+		const c = na[0] * nb[0] + na[1] * nb[1]
+		const ka = (ra - rbn * c) / (1 - c * c)
+		const kb = (rbn - ra * c) / (1 - c * c)
+		return [P[0] - na[0] * ka - nb[0] * kb, P[1] - na[1] * ka - nb[1] * kb]
+	}
+	const arc = (P: Pt, na: Pt, nb: Pt, r: number) => {
+		const k = r / (1 + na[0] * nb[0] + na[1] * nb[1])
+		const c: Pt = [P[0] - (na[0] + nb[0]) * k, P[1] - (na[1] + nb[1]) * k]
+		return { c, r }
+	}
+	const bArcs = [0, 1, 2, 3].map((i) => arc(corners[(i + 1) % 4], ns[i], ns[(i + 1) % 4], rb[i]))
+	const tArcs = [0, 1, 2, 3].map((i) => {
+		const shrink = (walls[i].run + walls[(i + 1) % 4].run) / 2
+		return arc(topCorner(i), ns[i], ns[(i + 1) % 4], Math.max(1.5, rb[i] - shrink))
+	})
+	const on = (A: { c: Pt; r: number }, n: Pt): Pt => [A.c[0] + n[0] * A.r, A.c[1] + n[1] * A.r]
+
+	const out: Sample[] = []
+	for (let i = 0; i < 4; i++) {
+		const n = ns[i]
+		const prev = (i + 3) % 4
+		const b0 = on(bArcs[prev], n)
+		const b1 = on(bArcs[i], n)
+		const t0 = on(tArcs[prev], n)
+		const t1 = on(tArcs[i], n)
+		const steps = Math.max(1, Math.ceil(Math.hypot(b1[0] - b0[0], b1[1] - b0[1]) / 4))
+		for (let s = 0; s < steps; s++) {
+			const t = s / steps
+			out.push({
+				bot: [lerp(b0[0], b1[0], t), lerp(b0[1], b1[1], t)],
+				top: [lerp(t0[0], t1[0], t), lerp(t0[1], t1[1], t)],
+				nx: n[0],
+				nz: n[1],
+				a: walls[i],
+				b: walls[i],
+				t: 0,
+			})
+		}
+		const nb = ns[(i + 1) % 4]
+		const a0 = Math.atan2(n[1], n[0])
+		let a1 = Math.atan2(nb[1], nb[0])
+		while (a1 < a0) a1 += Math.PI * 2
+		const segs = Math.max(4, Math.ceil(bArcs[i].r / 1.2))
+		for (let s = 0; s < segs; s++) {
+			const t = s / segs
+			const ang = lerp(a0, a1, t)
+			const d: Pt = [Math.cos(ang), Math.sin(ang)]
+			out.push({
+				bot: on(bArcs[i], d),
+				top: on(tArcs[i], d),
+				nx: d[0],
+				nz: d[1],
+				a: walls[i],
+				b: walls[(i + 1) % 4],
+				t: (1 - Math.cos(t * Math.PI)) / 2,
+			})
 		}
 	}
-	// End caps (convex, so a fan works).
-	for (const [r, flip] of [
-		[rings[rings.length - 1], false],
-		[rings[0], true],
-	] as const) {
-		const base = pos.length / 3
-		for (const p of r) pos.push(p.x, p.y, p.z)
-		for (let k = 1; k < n - 1; k++)
-			flip ? idx.push(base, base + k + 1, base + k) : idx.push(base, base + k, base + k + 1)
+	return out
+}
+
+/**
+ * A pedal (or the fixed end block): a planar top panel ringed by walls that
+ * flare out and down to the bottom outline, blending around rounded corners.
+ */
+function part(p: Part): THREE.BufferGeometry {
+	const bottom = p.bottom ?? BODY_Y
+	const ring = outline(p)
+	const pos: number[] = []
+	const idx: number[] = []
+	const tops: THREE.Vector2[] = []
+
+	// Walls: one grid, rows around the outline, columns down the profile.
+	for (const s of ring) {
+		const [tx, tz] = s.top
+		const [bx, bz] = s.bot
+		const run = Math.hypot(bx - tx, bz - tz)
+		const top = p.height(tz)
+		const drop = top - bottom
+		const pa = wallProfile({ ...s.a, run }, drop)
+		const pb = wallProfile({ ...s.b, run }, drop)
+		for (let i = 0; i < PROFILE_N; i++) {
+			const h = lerp(pa[i][0], pb[i][0], s.t)
+			const d = lerp(pa[i][1], pb[i][1], s.t)
+			pos.push(lerp(tx, bx, h), top - drop * d, zw(lerp(tz, bz, h)))
+		}
+		tops.push(new THREE.Vector2(tx, tz))
 	}
+	const rows = ring.length
+	for (let r = 0; r < rows; r++) {
+		const r2 = (r + 1) % rows
+		for (let i = 0; i < PROFILE_N - 1; i++) {
+			const a = r * PROFILE_N + i
+			const b = r2 * PROFILE_N + i
+			idx.push(a, b, b + 1, a, b + 1, a + 1)
+		}
+	}
+	// Fix winding so walls face outward (check a quad on the first side).
+	{
+		const v = (k: number) => new THREE.Vector3(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2])
+		const k0 = Math.floor(PROFILE_N / 2) * 6
+		const [a, b, c] = [idx[k0], idx[k0 + 1], idx[k0 + 2]].map(v)
+		const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a))
+		if (n.x * ring[0].nx + n.z * ring[0].nz < 0)
+			for (let k = 0; k < idx.length; k += 3) [idx[k + 1], idx[k + 2]] = [idx[k + 2], idx[k + 1]]
+	}
+
+	// Top panel: separate vertices so its edge stays crisp.
+	const base = pos.length / 3
+	for (const t of tops) pos.push(t.x, p.height(t.y), zw(t.y))
+	for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(tops, [])) {
+		const pa = tops[a]
+		const pb = tops[b]
+		const pc = tops[c]
+		// Plan is x/zf and world z follows zf, so "up" is a negative plan cross.
+		const cross = (pb.x - pa.x) * (pc.y - pa.y) - (pb.y - pa.y) * (pc.x - pa.x)
+		cross < 0 ? idx.push(base + a, base + b, base + c) : idx.push(base + a, base + c, base + b)
+	}
+
 	const g = new THREE.BufferGeometry()
 	g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3))
 	g.setIndex(idx)
@@ -153,34 +266,32 @@ function loft(
 	return g
 }
 
-/** Plan outline: big rounded front corners, small back corners. */
-function footprint(inflate: number) {
+/** A rounded-rectangle slab in plan, for the flange, band, and feet. */
+function slabPlan(
+	x0: number,
+	x1: number,
+	z0: number,
+	z1: number,
+	rLow: number,
+	rHigh: number,
+	y: number,
+	h: number,
+	mat: THREE.Material,
+) {
 	const s = new THREE.Shape()
-	const x0 = -W / 2 - inflate
-	const x1 = W / 2 + inflate
-	const zFront = D / 2 + inflate
-	const zBack = -D / 2 - inflate
-	const rf = CORNER_R + inflate
-	const rb = 6 + inflate
-	// Shape XY is plan X / -Z (so +Y is the back); rotated into place after.
-	s.moveTo(x0 + rf, -zFront)
-	s.lineTo(x1 - rf, -zFront)
-	s.absarc(x1 - rf, -zFront + rf, rf, -Math.PI / 2, 0, false)
-	s.lineTo(x1, -zBack - rb)
-	s.quadraticCurveTo(x1, -zBack, x1 - rb, -zBack)
-	s.lineTo(x0 + rb, -zBack)
-	s.quadraticCurveTo(x0, -zBack, x0, -zBack - rb)
-	s.lineTo(x0, -zFront + rf)
-	s.absarc(x0 + rf, -zFront + rf, rf, Math.PI, Math.PI * 1.5, false)
-	return s
-}
-
-function plate(inflate: number, h: number, y: number, mat: THREE.Material) {
-	const g = new THREE.ExtrudeGeometry(footprint(inflate), {
-		depth: h,
-		bevelEnabled: false,
-		curveSegments: 16,
-	})
+	// Shape XY = plan x / -world z.
+	const lo = -zw(z0)
+	const hi = -zw(z1)
+	s.moveTo(x0 + rLow, lo)
+	s.lineTo(x1 - rLow, lo)
+	s.quadraticCurveTo(x1, lo, x1, lo - rLow)
+	s.lineTo(x1, hi + rHigh)
+	s.absarc(x1 - rHigh, hi + rHigh, rHigh, 0, -Math.PI / 2, true)
+	s.lineTo(x0 + rHigh, hi)
+	s.absarc(x0 + rHigh, hi + rHigh, rHigh, -Math.PI / 2, -Math.PI, true)
+	s.lineTo(x0, lo - rLow)
+	s.quadraticCurveTo(x0, lo, x0 + rLow, lo)
+	const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 16 })
 	g.rotateX(-Math.PI / 2)
 	const m = new THREE.Mesh(g, mat)
 	m.position.y = y
@@ -252,33 +363,41 @@ export function mountPedal(
 	root.rotation.y = Math.PI
 	scene.add(root)
 
-	// Base: rubber feet, flange plate, recessed body.
-	for (const [x, z] of [
-		[-95, -62],
-		[95, -62],
-		[-95, 62],
-		[95, 62],
-	]) {
-		const foot = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 5, 20), rubber)
-		foot.position.set(x, 2.5, z)
-		root.add(foot)
-	}
-	root.add(plate(2, 3, 5, dark))
-	root.add(plate(-3, 2, 8, rubber))
-	root.add(plate(-5, PAD_Y - BODY_Y - 2, BODY_Y, rubber))
+	// Base: rubber feet, a flange that sticks out past the body, and a
+	// recessed band under the pedals.
+	for (const x of [-92, 92])
+		for (const z of [33, 156]) root.add(slabPlan(x - 15, x + 15, z - 17, z + 17, 5, 5, 0, FLANGE_Y, rubber))
+	root.add(slabPlan(-W / 2, W / 2, 0, D, 8, 28, FLANGE_Y, FLANGE_H, dark))
+	root.add(slabPlan(-BW / 2 + 1.5, BW / 2 - 1.5, BZ0 + 1.5, BZ1 - 1.5, 10, 24, FLANGE_Y + FLANGE_H, BODY_Y - FLANGE_Y - FLANGE_H, rubber))
 
-	// Fixed bar across the front of the center pedal, with the USB tab.
+	// Plan edges of the three pedals and the bar.
+	const leftInner = sideInner
+	const rightInner = (zf: number) => -sideInner(zf)
+	const centerX0 = (zf: number) => sideInner(zf) + GAP
+	const centerX1 = (zf: number) => -sideInner(zf) - GAP
+
+	// The center column's sloped end face is fixed (the "bar" seen from
+	// above); the USB port sits in a tab at its foot.
 	root.add(
 		new THREE.Mesh(
-			loft(edges.center, { start: BAR_FROM, end: D - 2, lift: 0.4, bottom: BODY_Y, left: [2, 2], right: [2, 2] }),
+			part({
+				x0: centerX0,
+				x1: centerX1,
+				z0: BAR_FROM,
+				z1: BZ1,
+				walls: { x0: { run: 1.5 }, x1: { run: 1.5 }, z0: { run: 1 }, z1: { run: 15, crest: 3 } },
+				radii: { x0z0: 1.6, x1z0: 1.6, x1z1: 3, x0z1: 3 },
+				// Sits just under the side pedals' end faces so all three line up.
+				height: () => 45,
+			}),
 			shell,
 		),
 	)
-	const tab = new THREE.Mesh(new THREE.BoxGeometry(38, 9, 4), shell)
-	tab.position.set(0, 15, zw(D - 1))
+	const tab = new THREE.Mesh(new THREE.BoxGeometry(38, 10, 5), shell)
+	tab.position.set(0, 13, zw(BZ1 - 1))
 	root.add(tab)
 
-	// Pedals: a hinge group at the nose, the slab inside it.
+	// Pedals: a hinge group at the low end, the pedal inside it.
 	const glowMat = (base: THREE.MeshStandardMaterial) => {
 		const m = base.clone()
 		m.emissive = new THREE.Color(0x3dff9a)
@@ -293,23 +412,62 @@ export function mountPedal(
 		const mesh = new THREE.Mesh(geom, mat)
 		mesh.userData.pedal = pedal
 		const hinge = new THREE.Group()
-		const hy = PAD_Y
-		hinge.position.set(0, hy, zw(HINGE_ZF))
-		mesh.position.set(0, -hy, -zw(HINGE_ZF))
+		hinge.position.set(0, BODY_Y, zw(HINGE_ZF))
+		mesh.position.set(0, -BODY_Y, -zw(HINGE_ZF))
 		hinge.add(mesh)
 		root.add(hinge)
 		pickables.push(mesh)
 		pads.set(pedal, { hinge, mat, target: 0, t: 0 })
 	}
 
-	// Side pedals: flat chamfers on both long edges, wider on the outside.
-	const outer: Chamfer = [10, 11]
-	const inner: Chamfer = [6, 5]
-	// The model is shown turned 180° (see below), so the pedal built on +X is
-	// the one on the viewer's left.
-	addPad("right", loft(edges.left, { start: 0, end: D - 2, lift: 2.5, left: outer, right: inner }))
-	addPad("left", loft(edges.right, { start: 0, end: D - 2, lift: 2.5, left: inner, right: outer }))
-	addPad("center", loft(edges.center, { start: 0, end: BAR_FROM - 1.5, left: [2, 2], right: [2, 2] }))
+	// Side pedals: a steep outer wall, a sloped inner wall into the gap, a
+	// shallower end wall at the tall end (blending round the big corner), and
+	// a rounded nose at the low end.
+	const outer: Wall = { run: 9 }
+	const inner: Wall = { run: 9, bevel: true }
+	const nose: Wall = { run: 13, round: true, foot: 12 }
+	const end: Wall = { run: 18, crest: 3 }
+	const sideHeight = (zf: number) => ramp(zf) + SIDE_LIFT
+	// The model is shown turned 180° (see below), so the pedal built on -X is
+	// the one on the viewer's right.
+	addPad(
+		"right",
+		part({
+			x0: () => -BW / 2,
+			x1: leftInner,
+			z0: BZ0,
+			z1: BZ1,
+			walls: { x0: outer, x1: inner, z0: nose, z1: end },
+			radii: { x0z0: 5, x1z0: 4, x1z1: 3, x0z1: 26 },
+			height: sideHeight,
+		}),
+	)
+	addPad(
+		"left",
+		part({
+			x0: rightInner,
+			x1: () => BW / 2,
+			z0: BZ0,
+			z1: BZ1,
+			walls: { x0: inner, x1: outer, z0: nose, z1: end },
+			radii: { x0z0: 4, x1z0: 5, x1z1: 26, x0z1: 3 },
+			height: sideHeight,
+		}),
+	)
+	addPad(
+		"center",
+		part({
+			x0: centerX0,
+			x1: centerX1,
+			z0: BZ0 + 5,
+			z1: BAR_FROM - 1,
+			walls: { x0: { run: 2.5 }, x1: { run: 2.5 }, z0: { run: 4, round: true, foot: 10 }, z1: { run: 1.5 } },
+			radii: { x0z0: 3, x1z0: 3, x1z1: 2, x0z1: 2 },
+			height: ramp,
+			// A dark slot shows under the center pedal's low end.
+			bottom: BODY_Y + 2.5,
+		}),
+	)
 
 	// A green light that blooms under whatever is pressed.
 	const pressLight = new THREE.PointLight(0x3dff9a, 0, 170, 0)

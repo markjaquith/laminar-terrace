@@ -50,15 +50,55 @@ const description =
 
 				<div class="rig">
 					<div class="pedal" id="pedal">
-						<button class="p side" data-pedal="left" aria-label="Left pedal">
-							<span class="tread"></span><span class="tag">1</span>
-						</button>
-						<button class="p big" data-pedal="center" aria-label="Center pedal">
-							<span class="tread"></span><span class="tag">2</span>
-						</button>
-						<button class="p side" data-pedal="right" aria-label="Right pedal">
-							<span class="tread"></span><span class="tag">3</span>
-						</button>
+						<svg viewBox="0 0 640 380" role="group" aria-label="Stream Deck Pedal">
+							<defs>
+								<linearGradient id="g-base" x1="0" y1="0" x2="0" y2="1">
+									<stop offset="0" stop-color="#1b1530" />
+									<stop offset="1" stop-color="#0d0a18" />
+								</linearGradient>
+								<linearGradient id="g-pad" x1="0" y1="0" x2="0" y2="1">
+									<stop offset="0" stop-color="#2e2648" />
+									<stop offset="0.55" stop-color="#211a37" />
+									<stop offset="1" stop-color="#17122a" />
+								</linearGradient>
+								<linearGradient id="g-pad-down" x1="0" y1="0" x2="0" y2="1">
+									<stop offset="0" stop-color="#123a2c" />
+									<stop offset="1" stop-color="#0b1f19" />
+								</linearGradient>
+								<pattern id="ridges" width="12" height="9" patternUnits="userSpaceOnUse">
+									<rect width="12" height="2" fill="#ffffff" opacity="0.04" />
+								</pattern>
+								<filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+									<feGaussianBlur in="SourceAlpha" stdDeviation="9" result="b" />
+									<feFlood flood-color="#3dff9a" flood-opacity="0.55" />
+									<feComposite in2="b" operator="in" />
+									<feMerge><feMergeNode /><feMergeNode in="SourceGraphic" /></feMerge>
+								</filter>
+								<path id="pad-left" d="M72 118H194Q212 118 212 136V312Q212 334 190 336H64Q36 334 37 306L45 144Q47 118 72 118Z" />
+								<path id="pad-center" d="M252 66H388Q412 66 412 90V312Q412 334 390 337Q320 344 250 337Q228 334 228 312V90Q228 66 252 66Z" />
+								<path id="pad-right" d="M446 118H568Q593 118 595 144L603 306Q604 334 576 336H450Q428 334 428 312V136Q428 118 446 118Z" />
+							</defs>
+
+							<path class="base" d="M62 30H578Q616 30 620 70L632 304Q634 356 584 358H56Q6 356 8 304L20 70Q24 30 62 30Z" />
+							<path class="lip" d="M10 318Q12 356 56 358H584Q630 356 630 318" />
+							<rect class="badge" x="296" y="40" width="48" height="10" rx="5" />
+
+							<g class="p" data-pedal="left" role="button" tabindex="0" aria-label="Left pedal (1)">
+								<use href="#pad-left" class="surface" />
+								<use href="#pad-left" class="grip" />
+								<text x="124" y="318">1</text>
+							</g>
+							<g class="p" data-pedal="center" role="button" tabindex="0" aria-label="Center pedal (2)">
+								<use href="#pad-center" class="surface" />
+								<use href="#pad-center" class="grip" />
+								<text x="320" y="318">2</text>
+							</g>
+							<g class="p" data-pedal="right" role="button" tabindex="0" aria-label="Right pedal (3)">
+								<use href="#pad-right" class="surface" />
+								<use href="#pad-right" class="grip" />
+								<text x="516" y="318">3</text>
+							</g>
+						</svg>
 					</div>
 					<div class="readout">
 						<div class="keycap" id="keycap" data-state="idle">
@@ -219,9 +259,9 @@ const description =
 				right: { press: "⌘Z", hold: "F13", t: 250 },
 			}
 
-			const logEl = document.getElementById("log")!
-			const keycap = document.getElementById("keycap")!
-			const keycapText = document.getElementById("keycap-text")!
+			// Look elements up on use, so a swapped DOM (dev HMR) can't detach us.
+			const $ = (id: string) => document.getElementById(id)!
+			const pedalEl = (p: Pedal) => document.querySelector(`[data-pedal="${p}"]`)
 			const state = new Map<
 				Pedal,
 				{ t0: number; timer?: number; holding?: string }
@@ -229,6 +269,7 @@ const description =
 			const held = new Set<string>()
 
 			function log(pedal: Pedal, kind: "press" | "hold" | "release", combo: string, why: string) {
+				const logEl = $("log")
 				logEl.querySelector(".hint")?.remove()
 				const li = document.createElement("li")
 				li.className = kind
@@ -238,7 +279,8 @@ const description =
 			}
 
 			function flash(combo: string) {
-				keycapText.textContent = combo
+				const keycap = $("keycap")
+				$("keycap-text").textContent = combo
 				keycap.dataset.state = "press"
 				keycap.getAnimations().forEach((a) => a.cancel())
 				keycap.animate(
@@ -246,14 +288,15 @@ const description =
 					{ duration: 180 },
 				)
 				setTimeout(() => {
-					if (keycap.dataset.state === "press") renderHeld()
+					if ($("keycap").dataset.state === "press") renderHeld()
 				}, 450)
 			}
 
 			function renderHeld() {
+				const keycap = $("keycap")
 				const combos = [...held]
 				keycap.dataset.state = combos.length ? "hold" : "idle"
-				keycapText.textContent = combos.length ? combos.join(" + ") : "—"
+				$("keycap-text").textContent = combos.length ? combos.join(" + ") : "—"
 			}
 
 			function startHold(pedal: Pedal, combo: string, why: string) {
@@ -268,7 +311,7 @@ const description =
 				const b = bindings[pedal]
 				const s = { t0: performance.now() } as { t0: number; timer?: number; holding?: string }
 				state.set(pedal, s)
-				document.querySelector(`[data-pedal="${pedal}"]`)?.classList.add("down")
+				pedalEl(pedal)?.classList.add("down")
 				if (b.press && b.hold) {
 					s.timer = window.setTimeout(() => {
 						s.timer = undefined
@@ -286,7 +329,7 @@ const description =
 				const s = state.get(pedal)
 				if (!s) return
 				state.delete(pedal)
-				document.querySelector(`[data-pedal="${pedal}"]`)?.classList.remove("down")
+				pedalEl(pedal)?.classList.remove("down")
 				const ms = Math.round(performance.now() - s.t0)
 				const b = bindings[pedal]
 				if (s.timer !== undefined) {
@@ -300,24 +343,44 @@ const description =
 				}
 			}
 
-			document.querySelectorAll<HTMLButtonElement>("[data-pedal]").forEach((el) => {
-				const pedal = el.dataset.pedal as Pedal
-				el.addEventListener("pointerdown", (e) => {
-					el.setPointerCapture(e.pointerId)
-					down(pedal)
-				})
-				el.addEventListener("pointerup", () => up(pedal))
-				el.addEventListener("pointercancel", () => up(pedal))
-				el.addEventListener("contextmenu", (e) => e.preventDefault())
+			const pointerPedal = new Map<number, Pedal>()
+			const pedalAt = (t: EventTarget | null) =>
+				(t as Element | null)?.closest?.<SVGElement>("[data-pedal]")?.dataset.pedal as
+					| Pedal
+					| undefined
+
+			document.addEventListener("pointerdown", (e) => {
+				const pedal = pedalAt(e.target)
+				if (!pedal || e.button !== 0) return
+				e.preventDefault()
+				pointerPedal.set(e.pointerId, pedal)
+				down(pedal)
+			})
+			const release = (e: PointerEvent) => {
+				const pedal = pointerPedal.get(e.pointerId)
+				if (!pedal) return
+				pointerPedal.delete(e.pointerId)
+				up(pedal)
+			}
+			document.addEventListener("pointerup", release)
+			document.addEventListener("pointercancel", release)
+			document.addEventListener("contextmenu", (e) => {
+				if (pedalAt(e.target)) e.preventDefault()
 			})
 
+			// Space/Enter on a focused pedal, plus 1 · 2 · 3 anywhere.
+			const focusKeys = new Set([" ", "Enter"])
 			const keys: Record<string, Pedal> = { "1": "left", "2": "center", "3": "right" }
+			const keyPedal = (e: KeyboardEvent) =>
+				keys[e.key] ?? (focusKeys.has(e.key) ? pedalAt(e.target) : undefined)
 			addEventListener("keydown", (e) => {
-				const p = keys[e.key]
-				if (p && !e.repeat && !e.metaKey && !e.ctrlKey) down(p)
+				const p = keyPedal(e)
+				if (!p || e.metaKey || e.ctrlKey) return
+				e.preventDefault()
+				if (!e.repeat) down(p)
 			})
 			addEventListener("keyup", (e) => {
-				const p = keys[e.key]
+				const p = keyPedal(e)
 				if (p) up(p)
 			})
 			addEventListener("blur", () => (Object.keys(bindings) as Pedal[]).forEach(up))
@@ -518,88 +581,99 @@ const description =
 		align-items: center;
 	}
 
+	/* A bare right foot, hotspot on the big toe. */
 	.pedal {
-		display: grid;
-		grid-template-columns: 1fr 1.7fr 1fr;
-		gap: 12px;
-		padding: 22px;
-		border-radius: 22px;
-		background: linear-gradient(180deg, #151025, #0c0916);
-		border: 1px solid var(--line);
-		box-shadow:
-			inset 0 1px 0 #ffffff0d,
-			0 30px 60px -20px #000,
-			0 0 0 1px #00000080;
-		perspective: 600px;
+		--foot: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22 viewBox=%220 0 32 32%22%3E%3Cg fill=%22%23f2c59b%22 stroke=%22%232a170c%22 stroke-width=%221.1%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M8.4 10.4C7.2 13.5 9.6 17 9.4 20 9.2 23 7.6 25 9.4 27.6 11.4 30.4 16.6 30.6 18.9 27.9 21.3 25.1 20.9 22.4 22.6 18.9 24.4 15.3 26.3 13.2 24.6 11.2 22.4 8.8 12.4 8.4 8.4 10.4Z%22/%3E%3Cellipse cx=%2211%22 cy=%226.4%22 rx=%223.3%22 ry=%224%22/%3E%3Ccircle cx=%2216.2%22 cy=%224.9%22 r=%222.2%22/%3E%3Ccircle cx=%2220%22 cy=%226.1%22 r=%222%22/%3E%3Ccircle cx=%2223.1%22 cy=%228.1%22 r=%221.8%22/%3E%3Ccircle cx=%2225.6%22 cy=%2210.8%22 r=%221.5%22/%3E%3C/g%3E%3Cellipse cx=%2210.6%22 cy=%224.6%22 rx=%221.5%22 ry=%221.3%22 fill=%22%23fbe3cc%22/%3E%3C/svg%3E') 11 3, pointer;
+		cursor: var(--foot);
 		user-select: none;
+		-webkit-user-select: none;
 		touch-action: none;
+		filter: drop-shadow(0 30px 40px #000c);
+	}
+
+	.pedal svg {
+		display: block;
+		width: 100%;
+		height: auto;
+		overflow: visible;
+	}
+
+	.pedal .base {
+		fill: url(#g-base);
+		stroke: #2a2242;
+		stroke-width: 1.5;
+	}
+
+	.pedal .lip {
+		fill: none;
+		stroke: #05030a;
+		stroke-width: 6;
+		stroke-linecap: round;
+	}
+
+	.pedal .badge {
+		fill: #0a0712;
+		stroke: #2a2242;
 	}
 
 	.p {
-		position: relative;
-		height: 210px;
-		border: 0;
-		border-radius: 14px;
-		background: linear-gradient(180deg, #2a2340, #17122a);
-		box-shadow:
-			inset 0 2px 0 #ffffff14,
-			0 10px 0 #05030a,
-			0 12px 24px #000a;
-		cursor: pointer;
-		transform-origin: 50% 100%;
-		transition:
-			transform 0.08s,
-			box-shadow 0.08s,
-			background 0.15s;
+		cursor: var(--foot);
+		outline: none;
 		-webkit-tap-highlight-color: transparent;
 	}
 
-	.p.side {
-		height: 170px;
-		align-self: end;
+	.p .surface {
+		fill: url(#g-pad);
+		stroke: #3a3157;
+		stroke-width: 1.5;
+		transition: fill 0.15s;
 	}
 
-	.tread {
-		position: absolute;
-		inset: 16px 14px 36px;
-		border-radius: 8px;
-		background: repeating-linear-gradient(
-			to bottom,
-			#ffffff0a 0 3px,
-			transparent 3px 11px
-		);
+	.p .grip {
+		fill: url(#ridges);
+		pointer-events: none;
 	}
 
-	.tag {
-		position: absolute;
-		bottom: 10px;
-		left: 0;
-		right: 0;
-		font: 600 11px var(--mono);
-		color: var(--dim);
+	.p .surface,
+	.p .grip,
+	.p text {
+		transform-box: view-box;
+		transition: transform 0.07s ease-out;
 	}
 
-	.p:hover {
-		background: linear-gradient(180deg, #312850, #1a1430);
+	.p text {
+		font: 600 14px var(--mono);
+		fill: #6a6288;
+		text-anchor: middle;
+		pointer-events: none;
 	}
 
-	.p:focus-visible {
-		outline: 2px solid var(--green);
-		outline-offset: 3px;
+	.p:hover .surface {
+		fill: url(#g-pad);
+		stroke: #5a4c85;
 	}
 
-	.p.down {
-		transform: rotateX(14deg) translateY(6px);
-		box-shadow:
-			inset 0 2px 0 #ffffff1a,
-			0 4px 0 #05030a,
-			0 0 28px #3dff9a66,
-			0 0 0 1px #3dff9a;
-		background: linear-gradient(180deg, #1d3a33, #10201f);
+	.p:focus-visible .surface {
+		stroke: var(--green);
+		stroke-dasharray: 6 5;
 	}
 
-	.p.down .tag {
-		color: var(--green);
+	/* Pedals hinge at the back, so pressing pushes the front edge down. */
+	.p.down .surface,
+	.p.down .grip,
+	.p.down text {
+		transform: translateY(4px) scaleY(0.985);
+	}
+
+	.p.down .surface {
+		fill: url(#g-pad-down);
+		stroke: var(--green);
+		stroke-width: 2;
+		filter: url(#glow);
+	}
+
+	.p.down text {
+		fill: var(--green);
 	}
 
 	.readout {
@@ -944,14 +1018,6 @@ const description =
 
 		.eyebrow {
 			font-size: 11px;
-		}
-
-		.p {
-			height: 160px;
-		}
-
-		.p.side {
-			height: 130px;
 		}
 
 		nav a:not(:last-child) {

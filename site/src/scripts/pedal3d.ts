@@ -280,8 +280,8 @@ export function mountPedal(
 		pads.set(pedal, { hinge, mat, target: 0, t: 0 })
 	}
 
-	// Side pedals: a wide bevel on the outer edge, a crisper one on the inner.
-	const outer: Chamfer = [10, 11, 5]
+	// Side pedals: flat chamfers on both long edges, wider on the outside.
+	const outer: Chamfer = [10, 11]
 	const inner: Chamfer = [6, 5]
 	// The model is shown turned 180° (see below), so the pedal built on +X is
 	// the one on the viewer's left.

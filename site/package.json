@@ -10,7 +10,9 @@
 	"dependencies": {
 		"@fontsource/ibm-plex-mono": "^5.3.2",
 		"@fontsource/unbounded": "^5.3.1",
-		"astro": "^7.4.14"
+		"@types/three": "^0.187.0",
+		"astro": "^7.4.14",
+		"three": "^0.187.0"
 	},
 	"engines": {
 		"node": ">=22"

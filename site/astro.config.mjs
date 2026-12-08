@@ -5,4 +5,5 @@ export default defineConfig({
 	base: "/laminar-terrace",
 	output: "static",
 	trailingSlash: "always",
+	vite: { build: { chunkSizeWarningLimit: 700 } },
 })

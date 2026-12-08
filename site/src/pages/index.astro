@@ -50,55 +50,31 @@ const description =
 
 				<div class="rig">
 					<div class="pedal" id="pedal">
-						<svg viewBox="0 0 640 380" role="group" aria-label="Stream Deck Pedal">
-							<defs>
-								<linearGradient id="g-base" x1="0" y1="0" x2="0" y2="1">
-									<stop offset="0" stop-color="#1b1530" />
-									<stop offset="1" stop-color="#0d0a18" />
-								</linearGradient>
-								<linearGradient id="g-pad" x1="0" y1="0" x2="0" y2="1">
-									<stop offset="0" stop-color="#2e2648" />
-									<stop offset="0.55" stop-color="#211a37" />
-									<stop offset="1" stop-color="#17122a" />
-								</linearGradient>
-								<linearGradient id="g-pad-down" x1="0" y1="0" x2="0" y2="1">
-									<stop offset="0" stop-color="#123a2c" />
-									<stop offset="1" stop-color="#0b1f19" />
-								</linearGradient>
-								<pattern id="ridges" width="12" height="9" patternUnits="userSpaceOnUse">
-									<rect width="12" height="2" fill="#ffffff" opacity="0.04" />
-								</pattern>
-								<filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-									<feGaussianBlur in="SourceAlpha" stdDeviation="9" result="b" />
-									<feFlood flood-color="#3dff9a" flood-opacity="0.55" />
-									<feComposite in2="b" operator="in" />
-									<feMerge><feMergeNode /><feMergeNode in="SourceGraphic" /></feMerge>
-								</filter>
-								<path id="pad-left" d="M72 118H194Q212 118 212 136V312Q212 334 190 336H64Q36 334 37 306L45 144Q47 118 72 118Z" />
-								<path id="pad-center" d="M252 66H388Q412 66 412 90V312Q412 334 390 337Q320 344 250 337Q228 334 228 312V90Q228 66 252 66Z" />
-								<path id="pad-right" d="M446 118H568Q593 118 595 144L603 306Q604 334 576 336H450Q428 334 428 312V136Q428 118 446 118Z" />
-							</defs>
-
-							<path class="base" d="M62 30H578Q616 30 620 70L632 304Q634 356 584 358H56Q6 356 8 304L20 70Q24 30 62 30Z" />
-							<path class="lip" d="M10 318Q12 356 56 358H584Q630 356 630 318" />
-							<rect class="badge" x="296" y="40" width="48" height="10" rx="5" />
-
-							<g class="p" data-pedal="left" role="button" tabindex="0" aria-label="Left pedal (1)">
-								<use href="#pad-left" class="surface" />
-								<use href="#pad-left" class="grip" />
-								<text x="124" y="318">1</text>
-							</g>
-							<g class="p" data-pedal="center" role="button" tabindex="0" aria-label="Center pedal (2)">
-								<use href="#pad-center" class="surface" />
-								<use href="#pad-center" class="grip" />
-								<text x="320" y="318">2</text>
-							</g>
-							<g class="p" data-pedal="right" role="button" tabindex="0" aria-label="Right pedal (3)">
-								<use href="#pad-right" class="surface" />
-								<use href="#pad-right" class="grip" />
-								<text x="516" y="318">3</text>
-							</g>
-						</svg>
+						<canvas id="pedal-canvas" aria-label="Stream Deck Pedal: click and hold a pedal, or press 1, 2, 3"></canvas>
+						<div class="foot" id="foot" aria-hidden="true">
+							<svg viewBox="0 0 120 300">
+								<defs>
+									<radialGradient id="skin" cx="0.45" cy="0.35" r="0.8">
+										<stop offset="0" stop-color="#f6d2ad" />
+										<stop offset="1" stop-color="#d9a179" />
+									</radialGradient>
+								</defs>
+								<g fill="url(#skin)" stroke="#2a170c" stroke-width="2.4" stroke-linejoin="round">
+									<path d="M30 72C17 98 16 132 22 166 27 196 19 226 24 252 29 281 50 297 71 293 91 289 97 268 94 244 91 219 98 190 104 160 110 128 112 100 104 80 96 62 50 59 30 72Z" />
+									<ellipse cx="38" cy="44" rx="16" ry="22" />
+									<circle cx="66" cy="31" r="10.5" />
+									<circle cx="85" cy="39" r="9.5" />
+									<circle cx="99" cy="53" r="8.5" />
+									<circle cx="108" cy="71" r="7.2" />
+								</g>
+								<g fill="#fbe6d2" opacity="0.85">
+									<ellipse cx="36" cy="33" rx="7" ry="6" />
+									<ellipse cx="65" cy="26" rx="4.5" ry="3.8" />
+									<ellipse cx="84" cy="34" rx="4" ry="3.4" />
+								</g>
+								<path d="M40 112C52 120 74 120 90 110" fill="none" stroke="#b9805a" stroke-width="2" stroke-linecap="round" opacity="0.6" />
+							</svg>
+						</div>
 					</div>
 					<div class="readout">
 						<div class="keycap" id="keycap" data-state="idle">
@@ -250,7 +226,7 @@ const description =
 		</footer>
 
 		<script>
-			type Pedal = "left" | "center" | "right"
+			import { mountPedal, type Pedal } from "../scripts/pedal3d"
 			type Binding = { press?: string; hold?: string; t?: number }
 
 			const bindings: Record<Pedal, Binding> = {
@@ -261,7 +237,6 @@ const description =
 
 			// Look elements up on use, so a swapped DOM (dev HMR) can't detach us.
 			const $ = (id: string) => document.getElementById(id)!
-			const pedalEl = (p: Pedal) => document.querySelector(`[data-pedal="${p}"]`)
 			const state = new Map<
 				Pedal,
 				{ t0: number; timer?: number; holding?: string }
@@ -311,7 +286,7 @@ const description =
 				const b = bindings[pedal]
 				const s = { t0: performance.now() } as { t0: number; timer?: number; holding?: string }
 				state.set(pedal, s)
-				pedalEl(pedal)?.classList.add("down")
+				view.setDown(pedal, true)
 				if (b.press && b.hold) {
 					s.timer = window.setTimeout(() => {
 						s.timer = undefined
@@ -329,7 +304,7 @@ const description =
 				const s = state.get(pedal)
 				if (!s) return
 				state.delete(pedal)
-				pedalEl(pedal)?.classList.remove("down")
+				view.setDown(pedal, false)
 				const ms = Math.round(performance.now() - s.t0)
 				const b = bindings[pedal]
 				if (s.timer !== undefined) {
@@ -343,36 +318,28 @@ const description =
 				}
 			}
 
-			const pointerPedal = new Map<number, Pedal>()
-			const pedalAt = (t: EventTarget | null) =>
-				(t as Element | null)?.closest?.<SVGElement>("[data-pedal]")?.dataset.pedal as
-					| Pedal
-					| undefined
+			const host = $("pedal")
+			const canvas = $("pedal-canvas") as HTMLCanvasElement
+			const foot = $("foot")
+			const view = mountPedal(host, canvas, { down, up })
 
-			document.addEventListener("pointerdown", (e) => {
-				const pedal = pedalAt(e.target)
-				if (!pedal || e.button !== 0) return
-				e.preventDefault()
-				pointerPedal.set(e.pointerId, pedal)
-				down(pedal)
-			})
-			const release = (e: PointerEvent) => {
-				const pedal = pointerPedal.get(e.pointerId)
-				if (!pedal) return
-				pointerPedal.delete(e.pointerId)
-				up(pedal)
+			// The foot: about 26 cm long, anchored at the ball of the foot.
+			function placeFoot(e: PointerEvent) {
+				const w = 105 * view.pxPerMm()
+				foot.style.setProperty("--foot-w", `${w}px`)
+				foot.style.setProperty("--fx", `${e.clientX - w * 0.5}px`)
+				foot.style.setProperty("--fy", `${e.clientY - w * 2.5 * 0.32}px`)
+				foot.classList.add("show")
 			}
-			document.addEventListener("pointerup", release)
-			document.addEventListener("pointercancel", release)
-			document.addEventListener("contextmenu", (e) => {
-				if (pedalAt(e.target)) e.preventDefault()
-			})
+			canvas.addEventListener("pointermove", placeFoot)
+			canvas.addEventListener("pointerenter", placeFoot)
+			canvas.addEventListener("pointerleave", () => foot.classList.remove("show"))
+			canvas.addEventListener("pointerdown", () => foot.classList.add("pressing"))
+			addEventListener("pointerup", () => foot.classList.remove("pressing"))
+			addEventListener("scroll", () => foot.classList.remove("show"), { passive: true })
 
-			// Space/Enter on a focused pedal, plus 1 · 2 · 3 anywhere.
-			const focusKeys = new Set([" ", "Enter"])
 			const keys: Record<string, Pedal> = { "1": "left", "2": "center", "3": "right" }
-			const keyPedal = (e: KeyboardEvent) =>
-				keys[e.key] ?? (focusKeys.has(e.key) ? pedalAt(e.target) : undefined)
+			const keyPedal = (e: KeyboardEvent) => keys[e.key]
 			addEventListener("keydown", (e) => {
 				const p = keyPedal(e)
 				if (!p || e.metaKey || e.ctrlKey) return
@@ -581,99 +548,51 @@ const description =
 		align-items: center;
 	}
 
-	/* A bare right foot, hotspot on the big toe. */
 	.pedal {
-		--foot: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22 viewBox=%220 0 32 32%22%3E%3Cg fill=%22%23f2c59b%22 stroke=%22%232a170c%22 stroke-width=%221.1%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M8.4 10.4C7.2 13.5 9.6 17 9.4 20 9.2 23 7.6 25 9.4 27.6 11.4 30.4 16.6 30.6 18.9 27.9 21.3 25.1 20.9 22.4 22.6 18.9 24.4 15.3 26.3 13.2 24.6 11.2 22.4 8.8 12.4 8.4 8.4 10.4Z%22/%3E%3Cellipse cx=%2211%22 cy=%226.4%22 rx=%223.3%22 ry=%224%22/%3E%3Ccircle cx=%2216.2%22 cy=%224.9%22 r=%222.2%22/%3E%3Ccircle cx=%2220%22 cy=%226.1%22 r=%222%22/%3E%3Ccircle cx=%2223.1%22 cy=%228.1%22 r=%221.8%22/%3E%3Ccircle cx=%2225.6%22 cy=%2210.8%22 r=%221.5%22/%3E%3C/g%3E%3Cellipse cx=%2210.6%22 cy=%224.6%22 rx=%221.5%22 ry=%221.3%22 fill=%22%23fbe3cc%22/%3E%3C/svg%3E') 11 3, pointer;
-		cursor: var(--foot);
+		position: relative;
 		user-select: none;
 		-webkit-user-select: none;
 		touch-action: none;
-		filter: drop-shadow(0 30px 40px #000c);
 	}
 
-	.pedal svg {
+	.pedal canvas {
 		display: block;
 		width: 100%;
-		height: auto;
-		overflow: visible;
-	}
-
-	.pedal .base {
-		fill: url(#g-base);
-		stroke: #2a2242;
-		stroke-width: 1.5;
-	}
-
-	.pedal .lip {
-		fill: none;
-		stroke: #05030a;
-		stroke-width: 6;
-		stroke-linecap: round;
-	}
-
-	.pedal .badge {
-		fill: #0a0712;
-		stroke: #2a2242;
-	}
-
-	.p {
-		cursor: var(--foot);
-		outline: none;
+		cursor: none;
 		-webkit-tap-highlight-color: transparent;
 	}
 
-	.p .surface {
-		fill: url(#g-pad);
-		stroke: #3a3157;
-		stroke-width: 1.5;
-		transition: fill 0.15s;
-	}
-
-	.p .grip {
-		fill: url(#ridges);
+	/* A full-size bare right foot that follows the pointer over the pedal.
+	   Its anchor is the ball of the foot, which is what presses. */
+	.foot {
+		position: fixed;
+		left: 0;
+		top: 0;
+		width: var(--foot-w, 120px);
 		pointer-events: none;
+		opacity: 0;
+		transform: translate(var(--fx), var(--fy)) rotate(-4deg) scale(var(--fs, 1));
+		transform-origin: 50% 32%;
+		transition:
+			opacity 0.15s,
+			filter 0.1s;
+		filter: drop-shadow(0 26px 22px #000b);
+		z-index: 10;
 	}
 
-	.p .surface,
-	.p .grip,
-	.p text {
-		transform-box: view-box;
-		transition: transform 0.07s ease-out;
+	.foot svg {
+		display: block;
+		width: 100%;
+		height: auto;
 	}
 
-	.p text {
-		font: 600 14px var(--mono);
-		fill: #6a6288;
-		text-anchor: middle;
-		pointer-events: none;
+	.foot.show {
+		opacity: 0.94;
 	}
 
-	.p:hover .surface {
-		fill: url(#g-pad);
-		stroke: #5a4c85;
-	}
-
-	.p:focus-visible .surface {
-		stroke: var(--green);
-		stroke-dasharray: 6 5;
-	}
-
-	/* Pedals hinge at the back, so pressing pushes the front edge down. */
-	.p.down .surface,
-	.p.down .grip,
-	.p.down text {
-		transform: translateY(4px) scaleY(0.985);
-	}
-
-	.p.down .surface {
-		fill: url(#g-pad-down);
-		stroke: var(--green);
-		stroke-width: 2;
-		filter: url(#glow);
-	}
-
-	.p.down text {
-		fill: var(--green);
+	.foot.pressing {
+		--fs: 0.97;
+		filter: drop-shadow(0 8px 8px #000c) drop-shadow(0 0 18px #3dff9a55);
 	}
 
 	.readout {

@@ -56,8 +56,11 @@ const refs = [
 			<aside class="refs">
 				{
 					refs.map((r) => (
-						<figure data-view={r.view}>
+						<figure data-view={r.view} data-file={r.file}>
 							<img src={`${base}debug-ref/${r.file}`} alt={r.label} />
+							<div class="drop" tabindex="0">
+								Missing <code>{r.file}</code>. Click here and paste (⌘V), or drop an image.
+							</div>
 							<figcaption>{r.label}</figcaption>
 						</figure>
 					))
@@ -153,6 +156,42 @@ const refs = [
 					},
 				},
 			)
+
+			// Missing reference images can be pasted or dropped in; they're kept in
+			// localStorage so they survive reloads.
+			document.querySelectorAll<HTMLElement>("figure[data-file]").forEach((fig) => {
+				const img = fig.querySelector("img")!
+				const key = `debug-ref:${fig.dataset.file}`
+				const show = (src: string) => {
+					img.src = src
+					fig.classList.remove("missing")
+				}
+				img.addEventListener("error", () => {
+					const saved = localStorage.getItem(key)
+					if (saved && img.src !== saved) show(saved)
+					else fig.classList.add("missing")
+				})
+				if (img.complete && img.naturalWidth === 0) img.dispatchEvent(new Event("error"))
+				const take = (file?: File | null) => {
+					if (!file?.type.startsWith("image/")) return
+					const r = new FileReader()
+					r.onload = () => {
+						localStorage.setItem(key, r.result as string)
+						show(r.result as string)
+					}
+					r.readAsDataURL(file)
+				}
+				const drop = fig.querySelector<HTMLElement>(".drop")!
+				drop.addEventListener("paste", (e) => {
+					const item = [...(e.clipboardData?.items ?? [])].find((i) => i.type.startsWith("image/"))
+					take(item?.getAsFile())
+				})
+				drop.addEventListener("dragover", (e) => e.preventDefault())
+				drop.addEventListener("drop", (e) => {
+					e.preventDefault()
+					take(e.dataTransfer?.files[0])
+				})
+			})
 
 			document.querySelectorAll<HTMLElement>("[data-view]").forEach((el) =>
 				el.addEventListener("click", () => setView(el.dataset.view!)),
@@ -273,6 +312,34 @@ const refs = [
 	figure img {
 		display: block;
 		width: 100%;
+	}
+
+	.drop {
+		display: none;
+		padding: 40px 16px;
+		text-align: center;
+		color: #8b84a6;
+		background: #0b0814;
+		border: 2px dashed #3a3157;
+		cursor: text;
+	}
+
+	.drop:focus {
+		outline: none;
+		border-color: #3dff9a;
+		color: #3dff9a;
+	}
+
+	figure.missing {
+		background: #0b0814;
+	}
+
+	figure.missing img {
+		display: none;
+	}
+
+	figure.missing .drop {
+		display: block;
 	}
 
 	figcaption {

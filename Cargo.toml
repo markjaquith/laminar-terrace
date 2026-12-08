@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "A tiny headless driver that turns Elgato Stream Deck Pedal presses into keystrokes"
 license = "MIT"
+homepage = "https://markjaquith.github.io/laminar-terrace/"
 repository = "https://github.com/markjaquith/laminar-terrace"
 
 [dependencies]

@@ -1,3 +1,7 @@
+mod config;
+mod engine;
+mod keys;
+mod pedal;
 mod probe;
 
 use anyhow::Result;

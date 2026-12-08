@@ -52,27 +52,33 @@ const description =
 					<div class="pedal" id="pedal">
 						<canvas id="pedal-canvas" aria-label="Stream Deck Pedal: click and hold a pedal, or press 1, 2, 3"></canvas>
 						<div class="foot" id="foot" aria-hidden="true">
-							<svg viewBox="0 0 120 300">
+							<svg viewBox="0 0 132 300">
 								<defs>
-									<radialGradient id="skin" cx="0.45" cy="0.35" r="0.8">
-										<stop offset="0" stop-color="#f6d2ad" />
-										<stop offset="1" stop-color="#d9a179" />
+									<radialGradient id="skin" cx="0.45" cy="0.32" r="0.8">
+										<stop offset="0" stop-color="#f7d6b3" />
+										<stop offset="0.65" stop-color="#e9b78e" />
+										<stop offset="1" stop-color="#d29a71" />
 									</radialGradient>
+									<linearGradient id="nail" x1="0" y1="0" x2="0" y2="1">
+										<stop offset="0" stop-color="#fff6ee" />
+										<stop offset="1" stop-color="#f3d3ba" />
+									</linearGradient>
 								</defs>
-								<g fill="url(#skin)" stroke="#2a170c" stroke-width="2.4" stroke-linejoin="round">
-									<path d="M30 72C17 98 16 132 22 166 27 196 19 226 24 252 29 281 50 297 71 293 91 289 97 268 94 244 91 219 98 190 104 160 110 128 112 100 104 80 96 62 50 59 30 72Z" />
-									<ellipse cx="38" cy="44" rx="16" ry="22" />
-									<circle cx="66" cy="31" r="10.5" />
-									<circle cx="85" cy="39" r="9.5" />
-									<circle cx="99" cy="53" r="8.5" />
-									<circle cx="108" cy="71" r="7.2" />
+								<!-- Top of a bare right foot, toes attached. -->
+								<path
+									fill="url(#skin)"
+									stroke="#2a170c"
+									stroke-width="2.4"
+									stroke-linejoin="round"
+									d="M62 294C44 294 36 282 34 262C33 230 28 200 24 160C21 130 18 112 19 92C20 72 18 56 22 42C27 24 40 15 50 16C59 17 63 27 62 40C62 44 63 47 65 47C65 38 68 29 75 28C82 27 85 35 84 43C84 46 85 49 87 49C88 42 91 37 96 37C101 37 103 43 102 50C102 52 103 54 105 54C106 49 109 46 113 47C117 48 118 53 117 59C117 61 118 62 119 63C120 60 123 60 124 64C126 69 123 76 120 80C117 100 113 130 107 160C101 190 93 220 89 250C86 275 79 293 62 294Z"
+								/>
+								<g fill="url(#nail)" stroke="#b07a58" stroke-width="1">
+									<path d="M33 30C36 22 44 20 50 22C54 24 55 30 53 34C48 37 38 37 33 30Z" />
+									<ellipse cx="75" cy="35" rx="5" ry="4.4" />
+									<ellipse cx="96" cy="43.5" rx="4" ry="3.5" />
+									<ellipse cx="113" cy="52.5" rx="3" ry="2.7" />
+									<ellipse cx="122.5" cy="66" rx="2" ry="1.8" />
 								</g>
-								<g fill="#fbe6d2" opacity="0.85">
-									<ellipse cx="36" cy="33" rx="7" ry="6" />
-									<ellipse cx="65" cy="26" rx="4.5" ry="3.8" />
-									<ellipse cx="84" cy="34" rx="4" ry="3.4" />
-								</g>
-								<path d="M40 112C52 120 74 120 90 110" fill="none" stroke="#b9805a" stroke-width="2" stroke-linecap="round" opacity="0.6" />
 							</svg>
 						</div>
 					</div>
@@ -328,7 +334,7 @@ const description =
 				const w = 52 * view.pxPerMm()
 				foot.style.setProperty("--foot-w", `${w}px`)
 				foot.style.setProperty("--fx", `${e.clientX - w * 0.5}px`)
-				foot.style.setProperty("--fy", `${e.clientY - w * 2.5 * 0.32}px`)
+				foot.style.setProperty("--fy", `${e.clientY - w * (300 / 132) * 0.32}px`)
 				foot.classList.add("show")
 			}
 			canvas.addEventListener("pointermove", placeFoot)

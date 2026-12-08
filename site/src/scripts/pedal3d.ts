@@ -21,8 +21,7 @@ const BODY_Y = 12
 const BW = 240
 const BZ0 = 1.5
 const BZ1 = 173.5
-const GAP = 2.5
-const BAR_FROM = 157 // fixed bar across the tall end of the center pedal
+const GAP = 1.5
 const HINGE_ZF = 8 // pedals pivot at the low end; the tall end drops
 const PRESS_ANGLE = THREE.MathUtils.degToRad(1.6)
 const SIDE_LIFT = 4 // side pedals stand a little proud of the center
@@ -376,23 +375,7 @@ export function mountPedal(
 	const centerX0 = (zf: number) => sideInner(zf) + GAP
 	const centerX1 = (zf: number) => -sideInner(zf) - GAP
 
-	// The center column's sloped end face is fixed (the "bar" seen from
-	// above); the USB port sits in a tab at its foot.
-	root.add(
-		new THREE.Mesh(
-			part({
-				x0: centerX0,
-				x1: centerX1,
-				z0: BAR_FROM,
-				z1: BZ1,
-				walls: { x0: { run: 1.5 }, x1: { run: 1.5 }, z0: { run: 1 }, z1: { run: 15, crest: 3 } },
-				radii: { x0z0: 1.6, x1z0: 1.6, x1z1: 3, x0z1: 3 },
-				// Sits just under the side pedals' end faces so all three line up.
-				height: () => 45,
-			}),
-			shell,
-		),
-	)
+	// USB port tab at the foot of the center pedal's tall end.
 	const tab = new THREE.Mesh(new THREE.BoxGeometry(38, 10, 5), shell)
 	tab.position.set(0, 13, zw(BZ1 - 1))
 	root.add(tab)
@@ -420,11 +403,11 @@ export function mountPedal(
 		pads.set(pedal, { hinge, mat, target: 0, t: 0 })
 	}
 
-	// Side pedals: a steep outer wall, a sloped inner wall into the gap, a
-	// shallower end wall at the tall end (blending round the big corner), and
-	// a rounded nose at the low end.
-	const outer: Wall = { run: 9 }
-	const inner: Wall = { run: 9, bevel: true }
+	// Side pedals: chamfered outer and inner edges over vertical walls, a
+	// sloped end face at the tall end (blending round the big corner), and a
+	// rounded nose at the low end.
+	const outer: Wall = { run: 7, bevel: true }
+	const inner: Wall = { run: 5, bevel: true }
 	const nose: Wall = { run: 13, round: true, foot: 12 }
 	const end: Wall = { run: 18, crest: 3 }
 	const sideHeight = (zf: number) => ramp(zf) + SIDE_LIFT
@@ -460,12 +443,17 @@ export function mountPedal(
 			x0: centerX0,
 			x1: centerX1,
 			z0: BZ0 + 5,
-			z1: BAR_FROM - 1,
-			walls: { x0: { run: 2.5 }, x1: { run: 2.5 }, z0: { run: 4, round: true, foot: 10 }, z1: { run: 1.5 } },
-			radii: { x0z0: 3, x1z0: 3, x1z1: 2, x0z1: 2 },
+			z1: BZ1,
+			walls: {
+				x0: { run: 1.5, bevel: true },
+				x1: { run: 1.5, bevel: true },
+				z0: { run: 4, round: true, foot: 10 },
+				z1: end,
+			},
+			radii: { x0z0: 3, x1z0: 3, x1z1: 3, x0z1: 3 },
 			height: ramp,
 			// A dark slot shows under the center pedal's low end.
-			bottom: BODY_Y + 2.5,
+			bottom: BODY_Y + 1.5,
 		}),
 	)
 

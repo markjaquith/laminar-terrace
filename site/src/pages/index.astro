@@ -201,9 +201,9 @@ const description =
 
 			<section class="install" id="install">
 				<h2>Install</h2>
-				<pre class="term"><code><span class="pr">$</span> cargo install --git {repo}
-<span class="pr">$</span> laminar-terrace install<span class="c">      # starts now and at login</span>
-<span class="pr">$</span> laminar-terrace debug<span class="c">        # live view of what each pedal sends</span></code></pre>
+				<pre class="term"><code><span class="pr">$ </span>cargo install --git {repo}
+<span class="pr">$ </span>laminar-terrace install<span class="c">      # starts now and at login</span>
+<span class="pr">$ </span>laminar-terrace debug<span class="c">        # live view of what each pedal sends</span></code></pre>
 				<ol class="steps">
 					<li>
 						<strong>Uninstall the Stream Deck app.</strong>
@@ -1116,6 +1116,7 @@ const description =
 		color: var(--green);
 	}
 
+	.term .pr,
 	.term .c {
 		user-select: none;
 		-webkit-user-select: none;

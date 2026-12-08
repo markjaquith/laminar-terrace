@@ -15,6 +15,15 @@ pub enum Action {
     Keys(Combo),
 }
 
+impl Action {
+    /// Compact rendering, e.g. `⌘Z`.
+    pub fn short(&self) -> String {
+        match self {
+            Action::Keys(combo) => combo.symbols(),
+        }
+    }
+}
+
 impl std::fmt::Display for Action {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

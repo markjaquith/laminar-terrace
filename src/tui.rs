@@ -379,11 +379,11 @@ fn binding_lines(resolved: Option<&Resolved>) -> Vec<Line<'static>> {
     };
     match (press, hold) {
         (None, None) => lines.push(Line::from("disabled".dark_gray())),
-        (Some(p), None) => add("press ", p, "once, on pedal down".into()),
-        (None, Some(h)) => add("hold  ", h, "while pedal is down".into()),
+        (Some(p), None) => add("press ", p, "once, on down".into()),
+        (None, Some(h)) => add("hold  ", h, "while down".into()),
         (Some(p), Some(h)) => {
-            add("press ", p, format!("once, if released < {t}ms"));
-            add("hold  ", h, format!("once down ≥ {t}ms"));
+            add("press ", p, format!("tap < {t}ms"));
+            add("hold  ", h, format!("after {t}ms"));
         }
     }
     if let Some(profile) = profile {
@@ -393,32 +393,27 @@ fn binding_lines(resolved: Option<&Resolved>) -> Vec<Line<'static>> {
 }
 
 fn output_spans(o: &Output) -> Vec<Span<'static>> {
-    let (verb, style, effect) = match o.kind {
-        OutputKind::Press => ("PRESS     ", Style::new().fg(Color::Magenta), "sent once"),
-        OutputKind::HoldStart => (
-            "HOLD START",
-            Style::new().fg(Color::Green),
-            "keys down until release",
-        ),
-        OutputKind::HoldEnd => ("HOLD END  ", Style::new().fg(Color::Blue), "keys up"),
+    let (verb, color, effect) = match o.kind {
+        OutputKind::Press => ("PRESS  ", Color::Magenta, "sent once"),
+        OutputKind::HoldStart => ("HOLD   ", Color::Green, "keys down"),
+        OutputKind::HoldEnd => ("RELEASE", Color::Blue, "keys up"),
     };
     let why = match o.reason {
-        Reason::Down => "on pedal down".to_string(),
-        Reason::Tap(d) => format!("tap, released after {}ms", d.as_millis()),
-        Reason::Threshold(d) => format!("held past {}ms", d.as_millis()),
-        Reason::Up(d) => format!("held for {}ms", d.as_millis()),
-        Reason::Released => "forced release".to_string(),
+        Reason::Down => "on down".to_string(),
+        Reason::Tap(d) => format!("tap {}ms", d.as_millis()),
+        Reason::Threshold(d) => format!("after {}ms", d.as_millis()),
+        Reason::Up(d) => format!("held {}ms", d.as_millis()),
+        Reason::Released => "forced".to_string(),
     };
+    let style = Style::new().fg(color);
     let mut spans = vec![
         Span::raw(format!("{:<6} ", o.pedal)),
-        "⟶ ".dark_gray(),
-        Span::styled(verb, style.add_modifier(Modifier::BOLD)),
-        " ".into(),
-        Span::styled(o.action.to_string(), style),
-        format!("  {effect} · {why}").dark_gray(),
+        Span::styled(format!("{verb} "), style.add_modifier(Modifier::BOLD)),
+        Span::styled(format!("{:<6}", o.action.short()), style),
+        format!(" {effect} · {why}").dark_gray(),
     ];
     if let Some(p) = &o.profile {
-        spans.push(format!(" · profile {p:?}").dark_gray());
+        spans.push(format!(" · {p}").dark_gray());
     }
     spans
 }

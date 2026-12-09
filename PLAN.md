@@ -97,7 +97,7 @@ The frontmost app is resolved at **pedal-down** time, and the resolved action
 stays fixed until that pedal is released. This prevents a stuck key if focus
 changes mid-hold.
 
-The config is hot-reloaded on file change (via `notify`, debounced). An invalid
+The config is hot-reloaded on file change (via kqueue, debounced). An invalid
 config logs an error and keeps the last good config. A reload never interrupts
 an in-flight hold.
 
@@ -119,13 +119,19 @@ HID reader thread ──(PedalEvent{pedal, down/up})──▶ state machine ─�
 - Frontmost app: `NSWorkspace.frontmostApplication` only updates when the main
   run loop runs. We spin the main run loop once without blocking (about 0.3 ms)
   before reading it, and only when profiles exist.
-- On shutdown (SIGINT/SIGTERM) or device loss, release all held keys.
+- One kqueue thread watches the config file (following symlinks) and its
+  directory, and receives SIGINT, SIGTERM and SIGHUP. It sleeps until one of
+  them fires.
+- On shutdown (SIGINT/SIGTERM/SIGHUP) or device loss, release all held keys.
 - Run at login through a launchd LaunchAgent plist (`laminar-terrace install`).
 - `run` re-executes itself with `MallocSpaceEfficient=1`. Posting the first
   keystroke makes Core Graphics load keyboard layout data and churn the heap;
   the space-efficient allocator leaves about 1 MB less of it resident.
-- Measured: about 2.8 MB physical footprint at startup, about 3.9 MB once
-  keystrokes have been sent, and no idle wakeups in release builds.
+- Command-line parsing is hand-written (`cli.rs`); clap made up about a third
+  of the binary.
+- Measured: about 2.5 MB physical footprint at startup, about 3.6 MB once
+  keystrokes have been sent, 4 threads, a 922 KB binary, and no idle wakeups
+  in release builds.
 
 ## 5. Milestones
 

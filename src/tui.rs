@@ -21,7 +21,8 @@ use crate::emit::Emitter;
 use crate::engine::{Output, OutputKind, Phase, Reason};
 use crate::frontmost::frontmost_app;
 use crate::pedal::{self, DeviceEvent, Edge, Pedal};
-use crate::runtime::{self, Event, Msg, Runtime};
+use crate::runtime::{Event, Msg, Runtime};
+use crate::watch;
 
 const MAX_LOG: usize = 500;
 const IDLE_REFRESH: Duration = Duration::from_millis(250);
@@ -63,10 +64,9 @@ pub fn run(config_path: PathBuf, send: bool) -> Result<()> {
     app.record(&loaded);
 
     let reload = tx.clone();
-    let _watcher = runtime::watch_config(&app.rt.config_path, move || {
-        let _ = reload.send(Ui::Rt(Msg::ConfigChanged));
-    })
-    .ok();
+    let _ = watch::spawn(&app.rt.config_path, false, move |_| {
+        reload.send(Ui::Rt(Msg::ConfigChanged)).is_ok()
+    });
     pedal::spawn_reader(tx.clone());
     spawn_terminal_reader(tx);
 

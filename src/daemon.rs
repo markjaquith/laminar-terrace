@@ -7,7 +7,8 @@ use anyhow::{Context, Result};
 use crate::emit::Emitter;
 use crate::engine::{Output, OutputKind, Reason};
 use crate::pedal::{self, Edge};
-use crate::runtime::{self, Event, Msg, Runtime};
+use crate::runtime::{Event, Msg, Runtime};
+use crate::watch::{self, WatchEvent};
 
 pub fn run(config_path: PathBuf) -> Result<()> {
     if !Emitter::has_permission(true) {
@@ -22,17 +23,18 @@ pub fn run(config_path: PathBuf) -> Result<()> {
     log(&format!("config: {}", rt.config_path.display()));
     log_event(&rt, &loaded);
 
-    let reload = tx.clone();
-    let _watcher = runtime::watch_config(&rt.config_path, move || {
-        let _ = reload.send(Msg::ConfigChanged);
+    let watcher_tx = tx.clone();
+    let watching = watch::spawn(&rt.config_path, true, move |event| {
+        let msg = match event {
+            WatchEvent::ConfigChanged => Msg::ConfigChanged,
+            WatchEvent::Shutdown => Msg::Shutdown,
+        };
+        watcher_tx.send(msg).is_ok()
     })
-    .map_err(|e| log(&format!("warning: not watching config for changes: {e}")))
-    .ok();
-    let shutdown = tx.clone();
-    ctrlc::set_handler(move || {
-        let _ = shutdown.send(Msg::Shutdown);
-    })
-    .context("installing signal handler")?;
+    .context("starting config and signal watcher")?;
+    if let Some(err) = watching.config_error {
+        log(&format!("warning: not watching config for changes: {err}"));
+    }
     pedal::spawn_reader(tx);
 
     loop {

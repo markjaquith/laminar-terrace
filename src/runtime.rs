@@ -1,9 +1,7 @@
 //! Glue shared by the daemon and the debug TUI: device events in, actions out.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
-
-use notify::{RecursiveMode, Watcher};
 
 use crate::config::{AppInfo, Config};
 use crate::emit::Emitter;
@@ -157,28 +155,4 @@ fn dispatch(emitter: Option<&Emitter>, outputs: Vec<Output>, events: &mut Vec<Ev
         }
         events.push(Event::Output(output));
     }
-}
-
-/// Watches the config file's directory and calls `on_change` when the file
-/// changes. Keep the returned watcher alive.
-pub fn watch_config(
-    path: &Path,
-    on_change: impl Fn() + Send + 'static,
-) -> notify::Result<notify::RecommendedWatcher> {
-    let dir = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."))
-        .to_path_buf();
-    let _ = std::fs::create_dir_all(&dir);
-    let name = path.file_name().map(ToOwned::to_owned);
-    let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-        if let Ok(event) = res
-            && event.paths.iter().any(|p| p.file_name() == name.as_deref())
-        {
-            on_change();
-        }
-    })?;
-    watcher.watch(&dir, RecursiveMode::NonRecursive)?;
-    Ok(watcher)
 }

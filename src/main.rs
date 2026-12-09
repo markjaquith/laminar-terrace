@@ -1,3 +1,4 @@
+mod cli;
 mod config;
 mod daemon;
 mod emit;
@@ -10,46 +11,15 @@ mod pedal;
 mod probe;
 mod runtime;
 mod tui;
-
-use std::path::PathBuf;
+mod watch;
 
 use anyhow::Result;
-use clap::{Parser, Subcommand};
 
-#[derive(Parser)]
-#[command(version, about)]
-struct Cli {
-    /// Config file [default: ~/.config/laminar-terrace/config.toml]
-    #[arg(long, short, global = true)]
-    config: Option<PathBuf>,
-
-    #[command(subcommand)]
-    command: Option<Command>,
-}
-
-#[derive(Subcommand)]
-enum Command {
-    /// Run the pedal driver (default)
-    Run,
-    /// Live TUI showing pedal presses and the keystrokes they trigger
-    Debug {
-        /// Actually send keystrokes (default: dry run, only show them)
-        #[arg(long)]
-        send: bool,
-    },
-    /// Validate the config file and print the resolved bindings
-    Check,
-    /// Print raw HID reports from the pedal
-    Probe,
-    /// Start at login (and now) via a launchd agent
-    Install,
-    /// Stop and remove the launchd agent
-    Uninstall,
-}
+use crate::cli::Command;
 
 fn main() -> Result<()> {
-    let cli = Cli::parse();
-    let command = cli.command.unwrap_or(Command::Run);
+    let cli = cli::parse();
+    let command = cli.command;
     if let Command::Install = command {
         return launchd::install(cli.config.as_deref());
     }

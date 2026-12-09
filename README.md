@@ -4,7 +4,7 @@ A tiny, headless replacement for the Elgato Stream Deck app, for one job:
 turning [Stream Deck Pedal] presses into keystrokes on macOS.
 
 The Stream Deck app uses 350 MB or more of RAM to do this. Laminar Terrace uses
-about 3 MB and stays idle until a pedal moves.
+about 4 MB and stays idle until a pedal moves.
 
 Website: <https://markjaquith.github.io/laminar-terrace/>
 

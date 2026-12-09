@@ -39,8 +39,8 @@ const COMMANDS: [(&str, &str); 6] = [
         "Validate the config file and print the resolved bindings",
     ),
     ("probe", "Print raw HID reports from the pedal"),
-    ("install", "Start at login (and now) via a launchd agent"),
-    ("uninstall", "Stop and remove the launchd agent"),
+    ("install", "Start at login (and now) as Laminar Terrace.app"),
+    ("uninstall", "Stop it and remove the app and launchd agent"),
 ];
 
 /// Looks up a subcommand, returning its canonical name.

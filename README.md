@@ -14,7 +14,7 @@ Website: <https://markjaquith.github.io/laminar-terrace/>
 
 ```sh
 cargo install --path .
-laminar-terrace install   # start now and at login (launchd agent)
+laminar-terrace install   # start now and at login (installs Laminar Terrace.app)
 ```
 
 Then:
@@ -23,12 +23,18 @@ Then:
    don't need it anymore. It opens the pedal exclusively, so only one app can
    use the pedal at a time. If you keep it, at least quit it and turn off its
    launch at login.
-2. Grant **Accessibility** permission to `~/.cargo/bin/laminar-terrace` in
-   System Settings → Privacy & Security → Accessibility. It needs this to send
+2. Grant **Accessibility** permission to **Laminar Terrace** in System
+   Settings → Privacy & Security → Accessibility. It needs this to send
    keystrokes.
 
+`install` puts a copy of the binary in `~/Applications/Laminar Terrace.app`
+and runs that at login, so macOS shows it as "Laminar Terrace" in Login Items
+and Accessibility. After upgrading, run `laminar-terrace install` again to
+update the copy. macOS ties the permission to the exact build, so when the
+binary changed, `install` clears the old grant and macOS asks again.
+
 Logs go to `~/Library/Logs/laminar-terrace.log`. Run
-`laminar-terrace uninstall` to stop the agent and remove it.
+`laminar-terrace uninstall` to stop the agent and remove it and the app.
 
 ## Configure
 
@@ -86,8 +92,8 @@ works.
 | `laminar-terrace debug`     | Live TUI: pedal state, resolved bindings, and every keystroke it would send. It's a dry run unless you pass `--send` or press `s`. |
 | `laminar-terrace check`     | Validate the config and print the bindings.                                                                                        |
 | `laminar-terrace probe`     | Dump raw HID reports from the pedal.                                                                                               |
-| `laminar-terrace install`   | Install and start the launchd agent.                                                                                               |
-| `laminar-terrace uninstall` | Stop the agent and remove it.                                                                                                      |
+| `laminar-terrace install`   | Install the app and start it now and at login.                                                                                     |
+| `laminar-terrace uninstall` | Stop the agent and remove it and the app.                                                                                          |
 
 Every command accepts `-c/--config <path>`.
 

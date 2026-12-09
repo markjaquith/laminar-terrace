@@ -124,6 +124,13 @@ HID reader thread ──(PedalEvent{pedal, down/up})──▶ state machine ─�
   them fires.
 - On shutdown (SIGINT/SIGTERM/SIGHUP) or device loss, release all held keys.
 - Run at login through a launchd LaunchAgent plist (`laminar-terrace install`).
+  The agent runs a copy of the binary in `~/Applications/Laminar
+  Terrace.app`: Login Items and the background-item notification name an
+  agent after its executable's file name, and Accessibility lists apps by
+  bundle name, so all three read "Laminar Terrace". Opening the app by hand
+  exits immediately. When the build changes, `install` clears the old
+  permission record with `tccutil`; otherwise macOS silently keeps refusing
+  the new build under the same bundle ID instead of asking again.
 - `run` re-executes itself with `MallocSpaceEfficient=1`. Posting the first
   keystroke makes Core Graphics load keyboard layout data and churn the heap;
   the space-efficient allocator leaves about 1 MB less of it resident.

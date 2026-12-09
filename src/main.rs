@@ -18,6 +18,10 @@ use anyhow::Result;
 use crate::cli::Command;
 
 fn main() -> Result<()> {
+    // The agent already runs in the background; opening the app does nothing.
+    if launchd::opened_as_app() {
+        return Ok(());
+    }
     let cli = cli::parse();
     let command = cli.command;
     if let Command::Install = command {

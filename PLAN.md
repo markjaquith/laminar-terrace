@@ -16,7 +16,10 @@ Findings on this Mac:
 | Input report size | 8 bytes                              |
 
 - The pedal is a plain HID device, so no driver is needed. We read it with
-  `hidapi` (IOHIDManager underneath).
+  `IOHIDManager`, matched on the vendor and product IDs so no other HID
+  devices are enumerated. Plugging, unplugging and reports arrive as run loop
+  callbacks, so nothing polls. The one exception: a pedal that is present but
+  held by another app is retried every second until it opens.
 - The Stream Deck app opens the device **exclusively**. While it runs, we get
   `exclusive access and device already open`. Quit it to test, and uninstall
   it or disable it at login when we switch over.
@@ -118,8 +121,11 @@ HID reader thread ──(PedalEvent{pedal, down/up})──▶ state machine ─�
   before reading it, and only when profiles exist.
 - On shutdown (SIGINT/SIGTERM) or device loss, release all held keys.
 - Run at login through a launchd LaunchAgent plist (`laminar-terrace install`).
-- Measured: about 3.3 MB physical footprint and roughly zero idle CPU in
-  release builds.
+- `run` re-executes itself with `MallocSpaceEfficient=1`. Posting the first
+  keystroke makes Core Graphics load keyboard layout data and churn the heap;
+  the space-efficient allocator leaves about 1 MB less of it resident.
+- Measured: about 2.8 MB physical footprint at startup, about 3.9 MB once
+  keystrokes have been sent, and no idle wakeups in release builds.
 
 ## 5. Milestones
 

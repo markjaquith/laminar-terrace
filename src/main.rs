@@ -3,6 +3,7 @@ mod daemon;
 mod emit;
 mod engine;
 mod frontmost;
+mod hid;
 mod keys;
 mod launchd;
 mod pedal;
@@ -54,13 +55,36 @@ fn main() -> Result<()> {
     }
     let config_path = cli.config.unwrap_or_else(config::default_path);
     match command {
-        Command::Run => daemon::run(config_path),
+        Command::Run => {
+            use_space_efficient_malloc();
+            daemon::run(config_path)
+        }
         Command::Debug { send } => tui::run(config_path, send),
         Command::Check => check(&config_path),
         Command::Probe => probe::run(),
         Command::Install => unreachable!(),
         Command::Uninstall => launchd::uninstall(),
     }
+}
+
+/// Re-executes this process with macOS malloc's space-efficient mode, which
+/// keeps about 1 MB less resident once the first keystroke has been posted.
+/// malloc reads the setting at launch, so it can't be switched on later.
+fn use_space_efficient_malloc() {
+    use std::os::unix::process::CommandExt;
+
+    const VAR: &str = "MallocSpaceEfficient";
+    if std::env::var_os(VAR).is_some() {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    // `exec` only returns on failure, in which case we carry on as we are.
+    let _ = std::process::Command::new(exe)
+        .args(std::env::args_os().skip(1))
+        .env(VAR, "1")
+        .exec();
 }
 
 fn check(path: &std::path::Path) -> Result<()> {

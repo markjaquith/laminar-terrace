@@ -11,12 +11,13 @@ repository = "https://github.com/markjaquith/laminar-terrace"
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
 ctrlc = { version = "3.5.4", features = ["termination"] }
-hidapi = "2.6.7"
 libc = "0.2.191"
 notify = "9.0.0"
+objc2 = "0.6.4"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWorkspace", "NSRunningApplication"] }
-objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFRunLoop", "CFString", "CFDate"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFRunLoop", "CFString", "CFDate", "CFDictionary", "CFNumber", "CFSet"] }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGEvent", "CGEventSource", "CGEventTypes", "CGRemoteOperation"] }
+objc2-io-kit = { version = "0.3.2", default-features = false, features = ["std", "hid"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
 ratatui = "0.30.2"
 serde = { version = "1.0.229", features = ["derive"] }

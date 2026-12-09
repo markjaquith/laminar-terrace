@@ -1,16 +1,10 @@
 use std::fmt;
 use std::sync::mpsc::Sender;
 use std::thread;
-use std::time::Duration;
 
-use hidapi::{HidApi, HidDevice};
 use serde::Deserialize;
 
-pub const ELGATO_VID: u16 = 0x0fd9;
-pub const PEDAL_PID: u16 = 0x0086;
-
-const RECONNECT_INTERVAL: Duration = Duration::from_secs(1);
-const READ_TIMEOUT_MS: i32 = 1000;
+use crate::hid::{self, HidEvent};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -73,96 +67,33 @@ pub fn edges(prev: PedalState, next: PedalState) -> impl Iterator<Item = Edge> {
         })
 }
 
-/// Spawns a thread that keeps the pedal open, reconnecting as needed, and
-/// forwards events until the receiver hangs up.
+/// Spawns a thread that watches for the pedal and forwards events until the
+/// receiver hangs up. The thread sleeps until the pedal does something.
 pub fn spawn_reader<T>(tx: Sender<T>) -> thread::JoinHandle<()>
 where
     T: From<DeviceEvent> + Send + 'static,
 {
     thread::Builder::new()
         .name("pedal-reader".into())
-        .spawn(move || reader_loop(&tx))
+        .spawn(move || {
+            let send = |event: DeviceEvent| tx.send(T::from(event)).is_ok();
+            let mut state: PedalState = [false; 3];
+            hid::run(|event| match event {
+                HidEvent::Opened => {
+                    state = [false; 3];
+                    send(DeviceEvent::Connected)
+                }
+                HidEvent::Unavailable(reason) => send(DeviceEvent::Disconnected(reason)),
+                HidEvent::Report(report) => {
+                    let Some(next) = parse_report(report) else {
+                        return true;
+                    };
+                    let prev = std::mem::replace(&mut state, next);
+                    edges(prev, next).all(|edge| send(DeviceEvent::Edge(edge)))
+                }
+            });
+        })
         .expect("spawning pedal reader thread")
-}
-
-fn reader_loop<T: From<DeviceEvent>>(tx: &Sender<T>) {
-    let send = |event: DeviceEvent| tx.send(T::from(event)).is_ok();
-    let mut api: Option<HidApi> = None;
-    let mut last_error = String::new();
-
-    loop {
-        let device = match open(&mut api) {
-            Ok(device) => device,
-            Err(err) => {
-                if err != last_error {
-                    if !send(DeviceEvent::Disconnected(err.clone())) {
-                        return;
-                    }
-                    last_error = err;
-                }
-                thread::sleep(RECONNECT_INTERVAL);
-                continue;
-            }
-        };
-        last_error.clear();
-        if !send(DeviceEvent::Connected) {
-            return;
-        }
-
-        let Some(reason) = pump(&device, &send) else {
-            return;
-        };
-        if !send(DeviceEvent::Disconnected(reason.clone())) {
-            return;
-        }
-        last_error = reason;
-        thread::sleep(RECONNECT_INTERVAL);
-    }
-}
-
-fn open(api: &mut Option<HidApi>) -> Result<HidDevice, String> {
-    let api = match api {
-        Some(api) => {
-            api.refresh_devices().map_err(|e| e.to_string())?;
-            api
-        }
-        None => api.insert(HidApi::new().map_err(|e| e.to_string())?),
-    };
-    let info = api
-        .device_list()
-        .find(|d| d.vendor_id() == ELGATO_VID && d.product_id() == PEDAL_PID)
-        .ok_or_else(|| "Stream Deck Pedal not found".to_string())?;
-    info.open_device(api).map_err(|e| {
-        let msg = e.to_string();
-        if msg.contains("exclusive access") {
-            "pedal is in use by another app (quit the Stream Deck app or another laminar-terrace)"
-                .to_string()
-        } else {
-            msg
-        }
-    })
-}
-
-/// Reads reports until an error. Returns `None` if the receiver hung up.
-fn pump(device: &HidDevice, send: &impl Fn(DeviceEvent) -> bool) -> Option<String> {
-    let mut state: PedalState = [false; 3];
-    let mut buf = [0u8; 64];
-    loop {
-        match device.read_timeout(&mut buf, READ_TIMEOUT_MS) {
-            Ok(0) => {}
-            Ok(n) => {
-                if let Some(next) = parse_report(&buf[..n]) {
-                    for edge in edges(state, next) {
-                        if !send(DeviceEvent::Edge(edge)) {
-                            return None;
-                        }
-                    }
-                    state = next;
-                }
-            }
-            Err(err) => return Some(err.to_string()),
-        }
-    }
 }
 
 #[cfg(test)]
